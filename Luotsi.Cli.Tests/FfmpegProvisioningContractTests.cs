@@ -13,14 +13,14 @@ public sealed partial class AppTests
         Assert.Equal(61, ffmpeg.LIBAVUTIL_VERSION_MAJOR);
         Assert.Equal(10, ffmpeg.LIBSWSCALE_VERSION_MAJOR);
         var stager = ReadRepositoryText("ffmpeg", "download-ffmpeg.ps1");
-        Assert.Contains("[string]$Version = \"9.0\"", stager, StringComparison.Ordinal);
+        Assert.Contains("[string]$Version = \"9.1\"", stager, StringComparison.Ordinal);
         Assert.Contains("avcodec-63.dll", stager, StringComparison.Ordinal);
         Assert.Contains("libavcodec.so.63", stager, StringComparison.Ordinal);
         Assert.Contains("libavcodec.63.dylib", stager, StringComparison.Ordinal);
         Assert.Contains("Existing FFmpeg libraries do not match AutoGen 9", stager, StringComparison.Ordinal);
         Assert.Contains("Existing staged libraries were not replaced", stager, StringComparison.Ordinal);
         var installer = ReadRepositoryText("scripts", "install.sh");
-        Assert.Contains("ffmpeg-n9.0-latest-linux64-lgpl-shared-9.0.tar.xz", installer, StringComparison.Ordinal);
+        Assert.Contains("ffmpeg-n9.1-latest-linux64-lgpl-shared-9.1.tar.xz", installer, StringComparison.Ordinal);
         Assert.DoesNotContain("ffmpeg-n8.1", installer, StringComparison.Ordinal);
     }
 }
