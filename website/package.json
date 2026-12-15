@@ -12,22 +12,23 @@
     "astro": "astro"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.23.4"
   },
   "overrides": {
-    "esbuild": "0.28.1",
-    "volar-service-yaml": "0.0.71"
+    "css-what": "8.1.0",
+    "esbuild": "0.28.2",
+    "volar-service-yaml": "0.0.72"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.4",
-    "typescript": "^5.9.3"
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.41.4",
-    "@fontsource/jetbrains-mono": "^5.2.8",
-    "@fontsource/manrope": "^5.2.8",
-    "@fontsource/sora": "^5.2.8",
-    "astro": "^7.4.12",
-    "sharp": "^0.35.5"
+    "@astrojs/starlight": "^0.43.3",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/sora": "^5.3.1",
+    "astro": "^7.5.1",
+    "sharp": "^0.35.6"
   }
 }
