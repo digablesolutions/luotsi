@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/digablesolutions/luotsi/actions/workflows/ci.yml"><img alt="CI workflow" src="https://github.com/digablesolutions/luotsi/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/digablesolutions/luotsi/actions/workflows/release.yml"><img alt="Release workflow" src="https://github.com/digablesolutions/luotsi/actions/workflows/release.yml/badge.svg"></a>
-  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white">
+  <img alt=".NET 11" src="https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white">
   <img alt="Platform Android" src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=0F172A">
 </p>
 
@@ -109,7 +109,7 @@ Read the full model in [Output envelopes](https://digablesolutions.github.io/luo
 
 ## Build From Source
 
-The repo is pinned to .NET SDK `10.0.300` in [`global.json`](global.json).
+The repo is pinned to .NET SDK `11.0.101` in [`global.json`](global.json).
 
 ```bash
 dotnet build Luotsi.sln
