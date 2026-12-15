@@ -10,7 +10,7 @@ dotnet test .\Luotsi.sln
 dotnet test .\Luotsi.Cli.Tests\Luotsi.Cli.Tests.csproj --filter "FullyQualifiedName~Luotsi.Cli.Tests.AppTests.RunAsync_Invalid_Tap_Coordinates_Return_Usage_Error_Envelope"
 ```
 
-The repo is pinned to **.NET SDK 10.0.300** in `global.json`.
+The repo is pinned to **.NET SDK 11.0.101** in `global.json`.
 
 There is no dedicated lint or formatting command checked into the repo. The normal safety net here is `dotnet build` plus `dotnet test`.
 
