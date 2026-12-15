@@ -235,6 +235,8 @@ luotsi view-doctor --device <serial> --preset low-latency
 
 Checks: FFmpeg decoder readiness (`LUOTSI_FFMPEG_ROOT` + bundled `ffmpeg/` paths; a failure names the required library files and what each probed directory was missing), Android helper package discovery (`LUOTSI_VIEW_HELPER_APK` or repo layout), capture-backend policy, adb device visibility, device preflight, MediaProjection API/encoder/consent readiness, recording target readiness.
 
+If binding fails, later attempts in the same process report the original error. After repairing the native libraries, restart Luotsi and run `luotsi view-doctor --device <serial>` again. Directories skipped for missing files do not count as bind attempts.
+
 Use `view setup` when you want Luotsi to prepare the helper and verify install state before diagnosing readiness. `view-doctor --fix` routes through the same setup path.
 
 Use `doctor` when you want the broader first-run onboarding report. It wraps adb checks, optional package preflight, and the same `view-doctor` / `view setup` readiness flow behind a single command. Published Luotsi bundles include the repair assets required by `doctor --fix` and `view-doctor --fix`; source checkouts continue to resolve them from the repository layout.

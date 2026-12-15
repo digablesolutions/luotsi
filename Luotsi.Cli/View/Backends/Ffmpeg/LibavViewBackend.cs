@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using FFmpeg.AutoGen;
 using Luotsi.Cli.Infrastructure.Contracts;
 using Luotsi.Cli.View.Contracts;
@@ -84,13 +86,20 @@ public sealed class DefaultLibavNativeLibraryBinder : ILibavNativeLibraryBinder
 /// that throws <see cref="NotSupportedException"/>, and changing <c>ffmpeg.RootPath</c>
 /// afterwards does not reset it. So a failed bind cannot be followed by a successful one in
 /// the same process. The loader therefore binds only a candidate that holds every required
-/// library file, and stops at the first bind failure instead of trying more candidates.
+/// library file, and preserves the first bind failure for all subsequent loads.
 /// </remarks>
 public sealed class LibavNativeLibraryLoader(IEnvironmentVariables environment, ILibavNativeLibraryBinder? binder = null)
 {
     private const string LoadFailurePrefix =
         "Unable to load FFmpeg native libraries. Set LUOTSI_FFMPEG_ROOT to a directory containing the host-native FFmpeg shared libraries or place them under ffmpeg/bin next to the repo or published app";
 
+    // AutoGen's function pointers are process-wide. Injected binders model independent
+    // binding contexts and must not keep one another (or a failed test) alive.
+    private static readonly BindState ProcessBindings = new();
+    private static readonly ConditionalWeakTable<ILibavNativeLibraryBinder, BindState> InjectedBindings = new();
+    private readonly BindState _bindings = binder is null or DefaultLibavNativeLibraryBinder
+        ? ProcessBindings
+        : InjectedBindings.GetOrCreateValue(binder);
     private readonly ILibavNativeLibraryBinder _binder = binder ?? new DefaultLibavNativeLibraryBinder();
     private readonly ViewHostPathResolver _pathResolver = new(environment ?? throw new ArgumentNullException(nameof(environment)));
     private bool _loaded;
@@ -101,6 +110,21 @@ public sealed class LibavNativeLibraryLoader(IEnvironmentVariables environment, 
     /// </summary>
     /// <returns>The resolved root path, or an empty string when the process path was used.</returns>
     public string EnsureLoaded()
+    {
+        lock (_bindings.Gate)
+        {
+            _bindings.Failure?.Throw();
+            return LoadCore();
+        }
+    }
+
+    private sealed class BindState
+    {
+        public readonly Lock Gate = new();
+        public ExceptionDispatchInfo? Failure;
+    }
+
+    private string LoadCore()
     {
         if (_loaded)
         {
@@ -142,9 +166,11 @@ public sealed class LibavNativeLibraryLoader(IEnvironmentVariables environment, 
                 var summary = candidate is null
                     ? $"No probed directory contains {required}, and the system loader could not provide them ({cause})"
                     : $"Binding failed for {label}: {cause}";
-                throw new InvalidOperationException(
+                var failure = new InvalidOperationException(
                     $"{LoadFailurePrefix}. Required: {required}. {summary}. Probed: {string.Join("; ", probed)}.",
                     ex);
+                _bindings.Failure = ExceptionDispatchInfo.Capture(failure);
+                throw failure;
             }
         }
 
