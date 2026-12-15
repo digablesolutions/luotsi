@@ -4,7 +4,7 @@ description: Understand Luotsi as a host-first Android automation runtime built 
 ---
 
 Native FFmpeg must match the managed binding ABI. AutoGen 9 requires `avcodec` 63,
-`avutil` 61 and `swscale` 10; the source stager and Linux installer select FFmpeg 9.0.
+`avutil` 61 and `swscale` 10; the source stager and Linux installer select FFmpeg 9.1.
 Re-stage an older checkout with `./ffmpeg/download-ffmpeg.ps1 -Force` instead of
 reusing FFmpeg 8.1 libraries. Native decoding still needs host-specific validation.
 

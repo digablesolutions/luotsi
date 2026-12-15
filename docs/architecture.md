@@ -278,7 +278,7 @@ Diagnostics are first-class:
 The live renderer uses SDL3 and native FFmpeg/libav through `FFmpeg.AutoGen`.
 
 The AutoGen 9 bindings require the FFmpeg 9 ABI (`avcodec` 63, `avutil` 61,
-`swscale` 10). The PowerShell stager and Linux installer select FFmpeg 9.0.
+`swscale` 10). The PowerShell stager and Linux installer select FFmpeg 9.1.
 When upgrading an existing checkout, re-stage native libraries with
 `./ffmpeg/download-ffmpeg.ps1 -Force`; an existing FFmpeg 8.1 directory is not
 compatible. macOS Homebrew installations must also provide these library majors.
@@ -291,6 +291,16 @@ Resolution order for FFmpeg libraries:
 2. bundled or repo-local `ffmpeg/bin` candidates
 3. app-base candidates in published layouts
 4. process/path probing
+
+Each candidate directory is checked for the library files the bindings need
+before anything is bound: `avutil`, `swresample` (an avcodec dependency),
+`avcodec` and `swscale` at the bound FFmpeg majors, for example
+`avutil-61.dll` on Windows or `libavutil.so.61` on Linux. Directories that lack
+any of them are skipped. This matters because FFmpeg.AutoGen 9 cannot recover from a
+failed bind in the same process: one attempt against the wrong directory would
+make every later candidate fail too. If a directory has the files but still
+fails to bind, loading stops there and reports that error. When nothing loads,
+the error lists the required files and, per probed directory, which were missing.
 
 `ffmpeg/download-ffmpeg.ps1` is the source-checkout helper for staging host
 libraries. Published bundles carry the app plus platform-specific native
