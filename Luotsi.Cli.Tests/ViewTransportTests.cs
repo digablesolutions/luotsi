@@ -702,21 +702,22 @@ public sealed class ViewTransportTests
     [Fact]
     public void LibavNativeLibraryLoader_Prefers_Configured_Root_And_Caches_Result()
     {
+        var configured = Path.GetFullPath("ffmpeg-custom");
         var binder = new FakeLibavNativeLibraryBinder();
-        binder.SucceedFor("C:\\ffmpeg-custom");
+        binder.SucceedFor(configured);
         var loader = new LibavNativeLibraryLoader(
             new FakeEnvironmentVariables(new Dictionary<string, string>
             {
-                ["LUOTSI_FFMPEG_ROOT"] = "C:\\ffmpeg-custom"
+                ["LUOTSI_FFMPEG_ROOT"] = configured
             }),
             binder);
 
         var firstRoot = loader.EnsureLoaded();
         var secondRoot = loader.EnsureLoaded();
 
-        Assert.Equal("C:\\ffmpeg-custom", firstRoot);
+        Assert.Equal(configured, firstRoot);
         Assert.Equal(firstRoot, secondRoot);
-        Assert.Equal(["C:\\ffmpeg-custom"], binder.AttemptedRoots);
+        Assert.Equal([configured], binder.AttemptedRoots);
     }
 
     [Fact]
@@ -819,6 +820,34 @@ public sealed class ViewTransportTests
         Assert.Contains("DllNotFoundException", error.Message, StringComparison.Ordinal);
         Assert.Contains("Missing native libraries", error.Message, StringComparison.Ordinal);
         Assert.IsType<DllNotFoundException>(error.InnerException);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LibavNativeLibraryLoader_Preserves_First_Bind_Failure_On_Retry(bool sameLoader)
+    {
+        var broken = Path.GetFullPath("ffmpeg-broken");
+        var environment = new FakeEnvironmentVariables(new Dictionary<string, string>
+        {
+            ["LUOTSI_FFMPEG_ROOT"] = broken
+        });
+        var binder = new FakeLibavNativeLibraryBinder { PoisonAfterFirstFailure = true };
+        binder.PresentButBrokenFor(broken);
+        var loader = new LibavNativeLibraryLoader(environment, binder);
+
+        var first = Assert.Throws<InvalidOperationException>(loader.EnsureLoaded);
+        var retry = sameLoader ? loader : new LibavNativeLibraryLoader(environment, binder);
+        var second = Assert.Throws<InvalidOperationException>(retry.EnsureLoaded);
+
+        Assert.Contains("DllNotFoundException", first.Message, StringComparison.Ordinal);
+        Assert.Equal(first.Message, second.Message);
+        Assert.IsType<DllNotFoundException>(second.InnerException);
+        Assert.Equal([broken], binder.AttemptedRoots);
+
+        var independent = new FakeLibavNativeLibraryBinder();
+        independent.SucceedFor(broken);
+        Assert.Equal(broken, new LibavNativeLibraryLoader(environment, independent).EnsureLoaded());
     }
 
     [Fact]

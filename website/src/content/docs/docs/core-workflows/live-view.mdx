@@ -54,6 +54,8 @@ luotsi reconnect --profile lab-device
 
 Use `view setup --dry-run` when you want Luotsi to explain what it would stage without changing the selected device. Use `view-doctor --fix` when you want the diagnostic entry point to continue into setup/repair instead of only reporting readiness.
 
+If FFmpeg binding fails, Luotsi preserves the original error for that process. After repairing the native libraries, restart Luotsi and rerun `luotsi view-doctor --device <serial>`.
+
 ## Operator controls that matter
 
 - `F7` opens the current artifact root so screenshots, recordings, and replay metadata are one shortcut away.
