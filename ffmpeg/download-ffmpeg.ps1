@@ -10,7 +10,7 @@
     ffmpeg/bin.
 
 .PARAMETER Version
-    FFmpeg release line to provision. Defaults to 9.0 for FFmpeg.AutoGen 9.
+    FFmpeg release line to provision. Defaults to 9.1 for FFmpeg.AutoGen 9.
 
 .PARAMETER Platform
     Optional host override. Defaults to the current OS/architecture.
@@ -22,11 +22,11 @@
 .EXAMPLE
     .\ffmpeg\download-ffmpeg.ps1
     .\ffmpeg\download-ffmpeg.ps1 -Platform osx-arm64 -Force
-    .\ffmpeg\download-ffmpeg.ps1 -Version 9.0 -Force
+    .\ffmpeg\download-ffmpeg.ps1 -Version 9.1 -Force
 #>
 
 param(
-    [string]$Version = "9.0",
+    [string]$Version = "9.1",
     [ValidateSet("win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-x64", "osx-arm64")]
     [string]$Platform,
     [switch]$Force
