@@ -32,7 +32,13 @@ internal sealed class ArtifactIndexModelBuilder(string root, IFileSystem fileSys
             _workbenchBuilder.Build(files, workflowCommands, primaryFailure),
             BuildReplaySessions(replaySummaries),
             workflowCommands,
-            await BuildArtifactSectionsAsync(files).ConfigureAwait(false));
+            await BuildArtifactSectionsAsync(files).ConfigureAwait(false))
+        {
+            IsOfflineDemo = files.Contains(ReplayDemo.Screenshot) && replaySummaries.Count == 2 &&
+                replaySummaries.All(static s => s.SessionKind == "demo") &&
+                replaySummaries.Any(static s => s.SessionId == "recorded-screen-state") &&
+                replaySummaries.Any(static s => s.SessionId == "synthetic-screen-state")
+        };
     }
 
     private ArtifactIndexHeaderModel BuildHeader(

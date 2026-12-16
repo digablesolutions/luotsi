@@ -22,6 +22,14 @@ internal sealed class ReplayCommandHost(ReplayCommandHostDependencies dependenci
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(artifacts);
 
+        if (ReplayDemo.Matches(options))
+        {
+            var mode = AppCommandConsoleOutputModeResolver.Resolve(options);
+            var demo = await ReplayDemo.WriteAsync(artifacts, _dependencies.FileSystem).ConfigureAwait(false);
+            _dependencies.EnvelopeWriter.WriteSuccess("replay", started, demo, artifacts.ToData(), mode);
+            return 0;
+        }
+
         if (IsOpenCommand(options))
         {
             var openResult = await OpenAsync(options, started, artifacts).ConfigureAwait(false);

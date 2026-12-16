@@ -7,6 +7,18 @@ Artifacts are part of the Luotsi contract. Commands, scenario runs, inspect sess
 
 Use `artifacts list` when you need to rediscover a recent run id or temp-root artifact directory before you choose between the generic artifact browser and the replay-specific front door.
 
+## Try a replay offline
+
+Available in development builds after v0.2.0-rc.1. From a writable directory, run the installed CLI without a device, ADB, network access or browser.
+
+```bash
+luotsi replay demo --human
+```
+
+The terminal shows why `screen-state` failed and where to find the evidence. Open `index.html` in the printed directory to see the fallback screenshot and compare the two timelines. The [recorded example](../../tutorials/buggy-controller-live-demo/#when-screen-state-failed) captured an empty or invalid XML hierarchy. The screenshot came from a separate capture. The failure log and timeline reconstruct the timestamps and error excerpt from the recorded command. The passing comparison is synthetic and cannot establish that the device was fixed.
+
+Omit `--human` for JSON. Read `artifacts.artifact_root` and `data.index_html_path`. For a terminal-only revisit, use `luotsi replay open --dry-run --artifacts "<artifact-root>"`. Each invocation creates a separate directory under `./luotsi-demo` or the parent supplied with `--artifacts`. Packet checks report inconclusive execution for these teaching examples.
+
 ## What typically lands in an artifact root
 
 - Screenshots and recordings

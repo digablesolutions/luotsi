@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 
 HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE.parents[2] / "scripts"
@@ -106,7 +107,23 @@ def exercise(root, candidate, rid, version, replay):
                 verify(env, STABLE, "v0.1.0")
                 print(f"{rid} | {fault} download rejected, v0.1.0 still usable", flush=True)
 
-        runtime, data = verify(install(home, tag, skip=not upgrade), version, tag)
+        env = install(home, tag, skip=not upgrade)
+        if not upgrade:
+            start = time.monotonic()
+            demo = subprocess.run([shim, "replay", "demo"], cwd=home, env=env, capture_output=True, timeout=30)
+            elapsed = time.monotonic() - start
+            check(demo.returncode == 0, f"Offline demo failed with exit {demo.returncode}")
+            packet = json.loads(demo.stdout)
+            example = Path(packet["artifacts"]["artifact_root"])
+            check(packet["ok"] and packet["data"]["failed_action"] == "screen-state"
+                  and (example / "index.html").is_file() and (example / "screen-state-fallback.png").is_file(),
+                  "Missing demo evidence")
+            reopen = subprocess.run([shim, "replay", "open", "--dry-run", "--artifacts", example],
+                                    cwd=home, env=env, capture_output=True, timeout=30)
+            check(reopen.returncode == 0 and json.loads(reopen.stdout)["data"]["session_count"] == 2,
+                  f"Demo reopen failed to show both sessions (exit {reopen.returncode})")
+            print(f"{rid} | first installed replay demo {elapsed:.2f}s | offline reopen passed", flush=True)
+        runtime, data = verify(env, version, tag)
         for file, expected in reference.items():
             check(digest(target / "current" / file) == expected, "Installed bytes differ from package")
         extras = ("unsupported" if rid.startswith("osx") else "installed") if upgrade else "skipped"
