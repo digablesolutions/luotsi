@@ -129,3 +129,7 @@ ownership model in Luotsi either way.
 - [Scenario playbooks](scenarios.md)
 - [Replay and artifacts](view-session.md)
 - [Command reference](commands.md)
+
+## Expire lab uploads
+
+The manual Android lab workflow sets `retention-days` on each upload from `retention_days`. The default is 7 days. Choose 1, 3, 7, 14 or 30 within your repository policy. This controls the uploaded archive only. A local pin cannot extend its lifetime. Export approved baselines separately before expiry. Self-hosted runner storage needs its own policy. Preview `luotsi artifacts prune artifacts/luotsi-lab --days 7` locally and manage loose JUnit reports separately.

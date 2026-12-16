@@ -143,6 +143,7 @@ View screenshots and operator-triggered recordings are written to the artifact r
 
 | Command | Description |
 |---|---|
+| `artifacts prune <directory> [--days <n>] [--max-bytes <n>] [--dry-run \| --apply-plan <digest>]` | [Preview local retention and apply a reviewed plan](#evidence-retention) |
 | `artifacts list [--artifacts <directory>] [--limit 20]` | List artifact roots and run ids under the default Luotsi run-artifact home or `--artifacts <directory>` |
 | `artifacts info (<artifact-root-or-run-id-or-package.zip> \| --last [--artifacts <directory>])` | Summarize one artifact root or run id, including index/replay flags, restored package intake audit when present, file categories, and next commands, without mutating the bundle; when given a package zip, validate the manifest and report redaction metadata, SHA-256, and unpack/packet-check/replay commands without extracting files; `--last` resolves the latest root under the default Luotsi run-artifact home or `--artifacts <directory>` |
 | `artifacts open (<artifact-root-or-run-id> \| --last [--artifacts <directory>]) [--dry-run]` | Refresh/open the artifact index for a root or run id; run-id lookup and `--last` resolution search the default Luotsi run-artifact home or `--artifacts <directory>` |
@@ -377,3 +378,21 @@ Common `error.category` values currently include:
 | `scenario_error` | A scenario failed for another runtime reason |
 
 The exact classification is derived from the current command failure path, so treat these as the current public values rather than a forever-closed enum.
+
+## Evidence retention
+
+Available on main after v0.2.0-rc.1. Local evidence has **no automatic expiry**. Use a private local directory dedicated to Luotsi, with ordinary files and no external writers or mounted subtrees. Use the real path without symlinks. Keep this directory under one trusted operator's control. Advisory locks cannot coordinate arbitrary writers on network shares or across Windows and WSL.
+
+```bash
+luotsi artifacts prune ./runs --days 30 --max-bytes 10737418240 --dry-run
+# After reviewing data.inventory, repeat with the exact data.plan digest
+luotsi artifacts prune ./runs --days 30 --max-bytes 10737418240 --apply-plan "$REVIEWED_PLAN"
+```
+
+Omit both action flags for the same read-only preview. JSON output lists each recognized run, logical bytes, last activity, reason and proposed deletion. Specify at least one limit. Age uses whole 24-hour days (1–36500) since the later of session end and latest filesystem write. The byte limit includes protected runs. After age expiry, eligible runs go oldest first until the remaining size fits. Zero requests removal of every eligible run if feasible. If protected bytes alone exceed the budget or a scan is incomplete, budget eviction stops and `budget_met` is false. Explicit age expiry still applies. Sizes exclude skipped subtrees and unrelated files.
+
+Only timestamped direct children ending in `-run`, `-inspect`, `-view` or `-discover` with matching replay metadata and timeline qualify. Other directories, ZIPs and loose reports remain outside this policy. Protect baselines by creating an empty `.luotsi-pin` file inside each run before preview. Keep the original when sending a reduced support export. Recent writes (under an hour), incomplete or nested sessions, open Luotsi timelines, read-only files, links and reparse points block removal.
+
+Review the plan locally. It binds the root, policy, inventory, entry names, sizes and timestamps. Any mismatch requires another preview. It does not authenticate file contents. Applied deletions are permanent. Each apply creates a flushed `.luotsi-prune-*.jsonl` audit under the root containing policy, digest, counts in bytes, stages and operation identifiers with run timestamps and command kinds. It excludes payloads and private filenames. Keep or expire these audit files separately.
+
+Ctrl+C stops between runs. On interruption, check the last audit entry and `data.pending`. If `audit_incomplete` is true, the final record could not be flushed. Deleted bytes count fully removed runs. A hard stop can leave a partially deleted `.luotsi-pending-*` directory. Further applies are blocked until you inspect it, recover remaining evidence to separate storage and move the pending directory out of the root. Preview again before continuing.

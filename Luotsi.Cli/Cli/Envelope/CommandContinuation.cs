@@ -17,6 +17,8 @@ internal sealed record CommandContinuation(
             ["replay", "packet", "--artifacts", packet.ArtifactRoot, "--check"], packet.ArtifactRoot),
         RunSummaryCheckResult when !envelope.Ok => Input("Review the failed or inconclusive evidence gate."),
         RunSummaryCheckResult => Done("Packet check finished. Inspect the verdict and execution evidence."),
+        RetentionResult { Status: "completed", BudgetMet: true } => Done("Reviewed retention plan completed."),
+        RetentionResult => Input("Review the inventory, protected evidence and any pending cleanup before proceeding."),
         ArtifactVerifyResult { Status: "valid" } verified => Runnable(
             "Preview intake against these exact package bytes.", [], ["Same package and working directory", "Unused destination"],
             ["artifacts", "intake", verified.Package, "--output", verified.SuggestedOutputDirectory,
