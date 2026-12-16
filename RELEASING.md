@@ -116,3 +116,13 @@ CI and release restore in locked mode, so stale lock files fail the build.
 Do not rewrite or move published tags. Mark the bad GitHub Release as
 pre-release or delete the release entry if no one should consume it, then issue
 a new patch version.
+
+## Required checks on main
+
+Require `CI result` alongside `Validate solution`. The aggregate waits for Windows and Linux tests, website validation, the Android helper build, packaging, native archive launches and the Android emulator proof. A missing, skipped, cancelled or failed dependency must block it. Dedicated phones run separately and do not gate merges.
+
+When changing jobs, update both `ci-result.needs` and the expected keys in its shell step. Run `python3 eng/ci/test-ci-result.py` from the repository root with yq v4, Bash and jq installed. It exercises the workflow command with one successful set and controlled negative cases. Run it only on trusted checkouts because it executes workflow code.
+
+1. Confirm the exact check name on an [ordinary PR](https://github.com/digablesolutions/luotsi/pull/292) and a [Dependabot PR](https://github.com/digablesolutions/luotsi/actions/runs/49540024599/job/152530521031). In [the first attempt on #291](https://github.com/digablesolutions/luotsi/actions/runs/49745763981/attempts/1), [Windows passed](https://github.com/digablesolutions/luotsi/actions/runs/49745763981/job/153244995729), [Linux packaging failed](https://github.com/digablesolutions/luotsi/actions/runs/49745763981/job/153246397477) and [the aggregate failed](https://github.com/digablesolutions/luotsi/actions/runs/49745763981/job/153247334214).
+2. Before rollout, record the current protection with `gh api repos/digablesolutions/luotsi/branches/main/protection` and check for additional rules with `gh api repos/digablesolutions/luotsi/rules/branches/main`. If rulesets apply, also record their bypass settings. In the branch protection editor, a maintainer adds only `CI result` from GitHub Actions to the required checks. Keep strict updates, existing checks, reviews and bypass settings unchanged.
+3. Repeat both queries and compare with the baseline. Verify an ordinary PR reports the required aggregate. If GitHub cannot report the context, roll back only the new entry, verify the baseline again and repair the trigger before retrying.
