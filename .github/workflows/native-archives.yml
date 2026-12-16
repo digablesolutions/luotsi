@@ -1,0 +1,69 @@
+name: Native archive checks
+
+on:
+  workflow_call:
+    inputs:
+      artifact-prefix:
+        required: true
+        type: string
+      source-ref:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Run ${{ matrix.rid }} archive
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-latest
+          - rid: linux-x64
+            runner: ubuntu-latest
+          - rid: osx-x64
+            runner: macos-26-intel
+          - rid: osx-arm64
+            runner: macos-26
+    steps:
+      - name: Checkout tested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source-ref }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+
+      - name: Download candidate archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.artifact-prefix }}${{ matrix.rid }}
+          path: candidate
+
+      - name: Verify native execution outside checkout
+        shell: bash
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(candidate/*.zip candidate/*.tar.gz)
+          [[ ${#packages[@]} == 1 ]] || { echo "Expected exactly one archive"; exit 1; }
+          trap 'cat smoke.log >> "$GITHUB_STEP_SUMMARY"' EXIT
+          python eng/ci/smoke-archive.py "${packages[0]}" "$RID" "$(git rev-parse HEAD)" | tee smoke.log
+
+      - name: Preserve sanitized smoke results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: native-smoke-${{ matrix.rid }}
+          path: smoke.log
+          if-no-files-found: warn

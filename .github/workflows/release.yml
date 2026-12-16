@@ -482,6 +482,15 @@ jobs:
             artifacts/binlogs/release-publish-${{ matrix.rid }}.binlog
           if-no-files-found: ignore
 
+  native-archives:
+    needs: [validate-tag, package]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/native-archives.yml
+    with:
+      artifact-prefix: release-package-
+      source-ref: ${{ needs.validate-tag.outputs.tag }}
+
   github-release:
     name: GitHub Release
     runs-on: ubuntu-latest
@@ -489,6 +498,7 @@ jobs:
       - validate-tag
       - validate
       - package
+      - native-archives
     timeout-minutes: 10
     permissions:
       contents: write
