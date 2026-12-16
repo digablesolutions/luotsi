@@ -66,6 +66,31 @@ export function readEnvelope(text) {
 }
 
 export function extractNextCommand(envelope) {
+  if ('continuation' in envelope) {
+    if (!isCommandEnvelope(envelope) || isRunSummary(envelope)) throw new Error('unexpected continuation source');
+    const action = envelope.continuation;
+    if (!isObject(action) || !['runnable', 'needs_input', 'terminal'].includes(action.outcome)) {
+      throw new Error('invalid continuation');
+    }
+    if (typeof action.reason !== 'string' || !action.reason.trim()) throw new Error('missing continuation reason');
+    for (const field of ['side_effects', 'prerequisites']) {
+      if (!Array.isArray(action[field]) || action[field].some(item => typeof item !== 'string')) {
+        throw new Error('invalid continuation metadata');
+      }
+    }
+    const args = action.arguments;
+    if (action.outcome === 'runnable') {
+      if (action.executable !== 'luotsi' || !Array.isArray(args) || !args.length ||
+          !['replay', 'doctor', 'artifacts'].includes(args[0]) ||
+          args.some(arg => typeof arg !== 'string' || !arg.trim() || /[<>{}\0\r\n]/u.test(arg))) {
+        throw new Error('invalid continuation arguments');
+      }
+    } else if ('arguments' in action || 'executable' in action) {
+      throw new Error('unexpected command on stop outcome');
+    }
+    return JSON.stringify(action);
+  }
+
   if (isRunSummary(envelope)) {
     const command = extractNextCommandFromObject(envelope);
     if (command) {
@@ -90,7 +115,8 @@ export function extractNextCommand(envelope) {
 }
 
 function isCommandEnvelope(value) {
-  return isObject(value) && value.schema === 'luotsi-command.v1';
+  return isObject(value) && (value.schema === 'luotsi-command.v1' ||
+    (['session_ended', 'session_error'].includes(value.type) && 'continuation' in value));
 }
 
 function isRunSummary(value) {

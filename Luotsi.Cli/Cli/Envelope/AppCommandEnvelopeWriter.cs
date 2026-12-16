@@ -12,12 +12,12 @@ internal sealed class AppCommandEnvelopeWriter(IConsoleIo console, TimeProvider 
     private readonly BuildProvenance _provenance = provenance ?? throw new ArgumentNullException(nameof(provenance));
     private readonly AppCommandHumanFormatter _humanFormatter = new(console);
 
-    public void WriteSuccess(string command, DateTimeOffset started, object data, ArtifactData artifacts, AppCommandConsoleOutputMode outputMode = AppCommandConsoleOutputMode.Json)
+    public void WriteSuccess(string command, DateTimeOffset started, object data, ArtifactData artifacts, AppCommandConsoleOutputMode outputMode = AppCommandConsoleOutputMode.Json, CommandContinuation? continuation = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
         ArgumentNullException.ThrowIfNull(data);
 
-        WriteEnvelope(new CommandEnvelope(true, command, started, _timeProvider.GetUtcNow(), data, artifacts, _provenance, null), outputMode);
+        WriteEnvelope(new CommandEnvelope(true, command, started, _timeProvider.GetUtcNow(), data, artifacts, _provenance, null) { Continuation = continuation }, outputMode);
     }
 
     public void WriteUsageError(string? command, DateTimeOffset started, ArtifactData artifacts, UsageException exception, AppCommandConsoleOutputMode outputMode = AppCommandConsoleOutputMode.Json)
@@ -47,6 +47,6 @@ internal sealed class AppCommandEnvelopeWriter(IConsoleIo console, TimeProvider 
             return;
         }
 
-        _console.WriteLine(JsonSerializer.Serialize(envelope, AppCommandJson.Options));
+        _console.WriteLine(JsonSerializer.Serialize(envelope with { Continuation = envelope.Continuation ?? CommandContinuation.Select(envelope) }, AppCommandJson.Options));
     }
 }

@@ -59,7 +59,7 @@ internal sealed class InspectSession
                     endedAt = _timeProvider.GetUtcNow();
                     exitCode = 0;
                     endReason = "stdin_closed";
-                    _protocol.WriteSessionEnded(sessionId, null, endedAt.Value, endReason);
+                    _protocol.WriteSessionEnded(sessionId, null, endedAt.Value, endReason, _artifacts.Root);
                     return 0;
                 }
 
@@ -82,7 +82,7 @@ internal sealed class InspectSession
                     endedAt = _timeProvider.GetUtcNow();
                     exitCode = 0;
                     endReason = "client_exit";
-                    _protocol.WriteSessionEnded(sessionId, request.Id, endedAt.Value, endReason);
+                    _protocol.WriteSessionEnded(sessionId, request.Id, endedAt.Value, endReason, _artifacts.Root);
                     return 0;
                 }
 
@@ -145,7 +145,7 @@ internal sealed class InspectSession
         catch (Exception ex)
         {
             endedAt = _timeProvider.GetUtcNow();
-            _protocol.WriteSessionError(endedAt.Value, ex, sessionId);
+            _protocol.WriteSessionError(endedAt.Value, ex, sessionId, finalRoot: _artifacts.Root);
             return 1;
         }
         finally

@@ -8,6 +8,19 @@ namespace Luotsi.Cli.Tests;
 public sealed partial class AppTests
 {
     [Theory]
+    [InlineData("<artifact-root>")]
+    [InlineData("dir/{run}")]
+    [InlineData("--last")]
+    [InlineData("dir\nname")]
+    public void PacketContinuation_RequiresConcreteRoot(string root)
+    {
+        var action = Luotsi.Cli.Cli.Envelope.CommandContinuation.Packet(root);
+        Assert.Equal("needs_input", action.Outcome);
+        Assert.Null(action.Executable);
+        Assert.Null(action.Arguments);
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -193,6 +206,7 @@ public sealed partial class AppTests
     [Theory]
     [InlineData("/tmp/received")]
     [InlineData("/tmp/received with spaces")]
+    [InlineData("/tmp/ää 'one' 代")]
     public async Task RunAsync_ArtifactsIntake_Offers_Regeneration_Before_Relocated_Packet_Check(string restoredRoot)
     {
         var console = new FakeConsole();
@@ -212,10 +226,13 @@ public sealed partial class AppTests
         console.OutputLines.Clear();
         Assert.Equal(0, await app.RunAsync(["artifacts", "verify", zip, "--output", restoredRoot, "--sha256", digest, "--require-lab-safe"]));
         using var verified = console.ParseSingleOutputAsJson();
+        Assert.Equal(["artifacts", "intake", zip, "--output", restoredRoot, "--sha256", digest, "--dry-run", "--require-lab-safe"],
+            verified.RootElement.GetProperty("continuation").GetProperty("arguments").EnumerateArray().Select(x => x.GetString()));
         AssertPreparationBeforeCheck(verified.RootElement.GetProperty("data").GetProperty("recommended_commands"));
         console.OutputLines.Clear();
         Assert.Equal(0, await app.RunAsync(["artifacts", "intake", zip, "--output", restoredRoot, "--sha256", digest, "--require-lab-safe", "--write-readme"]));
         using var intake = console.ParseSingleOutputAsJson();
+        Assert.Equal(restoredRoot, intake.RootElement.GetProperty("continuation").GetProperty("arguments")[3].GetString());
         var hints = intake.RootElement.GetProperty("data").GetProperty("recommended_commands").EnumerateArray().ToArray();
         var prepareIndex = Array.FindIndex(hints, x => x.GetProperty("kind").GetString() == "replay_packet");
         var checkIndex = Array.FindIndex(hints, x => x.GetProperty("kind").GetString() == "replay_packet_check");

@@ -56,6 +56,7 @@ public sealed partial class AppTests
             Assert.Equal(2, summary.GetProperty("other_omitted").GetInt32());
             Assert.Contains("Full replay", export.GetProperty("warning").GetString());
             if (args.Contains("--dry-run")) Assert.False(files.FileExists(zip));
+            if (args[1] == "intake") Assert.Equal("terminal", json.RootElement.GetProperty("continuation").GetProperty("outcome").GetString());
             if (args[1] != "pack") Assert.Equal("payload_hashes_verified", export.GetProperty("integrity").GetString());
         }
         Assert.Equal("private-tree.xml", await files.ReadAllTextAsync(Path.Join(root, "tree.xml")));

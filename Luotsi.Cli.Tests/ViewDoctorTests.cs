@@ -243,6 +243,8 @@ public sealed partial class AppTests
         Assert.Equal(0, exitCode);
         Assert.Equal("doctor", envelope.RootElement.GetProperty("command").GetString());
         var data = envelope.RootElement.GetProperty("data");
+        Assert.Equal(["doctor", "--device", "192.168.0.134:5555", "--package", "dev.luotsi.app"],
+            envelope.RootElement.GetProperty("continuation").GetProperty("arguments").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal("ready_to_select", data.GetProperty("status").GetString());
         Assert.Equal("luotsi doctor --device 192.168.0.134:5555 --package dev.luotsi.app", data.GetProperty("next_command").GetString());
         Assert.Single(data.GetProperty("devices").EnumerateArray());
@@ -274,6 +276,9 @@ public sealed partial class AppTests
 
         Assert.Equal(1, exitCode);
         var data = envelope.RootElement.GetProperty("data");
+        var action = envelope.RootElement.GetProperty("continuation");
+        Assert.Equal("needs_input", action.GetProperty("outcome").GetString());
+        Assert.False(action.TryGetProperty("arguments", out _));
         Assert.Equal("no_devices", data.GetProperty("status").GetString());
         Assert.Equal("luotsi devices", data.GetProperty("next_command").GetString());
         Assert.Contains(data.GetProperty("blockers").EnumerateArray(), blocker =>

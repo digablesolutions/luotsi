@@ -52,14 +52,15 @@ internal sealed class InspectSessionProtocol(IConsoleIo console, Action<string>?
             started_at = startedAt
         });
 
-    public void WriteSessionEnded(string sessionId, string? requestId, DateTimeOffset endedAt, string reason) =>
+    public void WriteSessionEnded(string sessionId, string? requestId, DateTimeOffset endedAt, string reason, string root) =>
         WriteJsonLine(new
         {
             type = SessionEventTypes.Inspect.SessionEnded,
             session_id = sessionId,
             id = requestId,
             ended_at = endedAt,
-            reason
+            reason,
+            continuation = Envelope.CommandContinuation.Packet(root, inspect: true)
         });
 
     public void WriteProtocolError(string sessionId, DateTimeOffset receivedAt, string message, string rawLine) =>
@@ -99,7 +100,7 @@ internal sealed class InspectSessionProtocol(IConsoleIo console, Action<string>?
             state
         });
 
-    public void WriteSessionError(DateTimeOffset receivedAt, Exception exception, string? sessionId = null, string? requestId = null)
+    public void WriteSessionError(DateTimeOffset receivedAt, Exception exception, string? sessionId = null, string? requestId = null, string? finalRoot = null)
     {
         var category = exception is ICommandFailureDetails failure
             ? failure.CategoryOverride
@@ -110,7 +111,8 @@ internal sealed class InspectSessionProtocol(IConsoleIo console, Action<string>?
             session_id = sessionId,
             id = requestId,
             received_at = receivedAt,
-            error = ErrorInfo.From(exception, category)
+            error = ErrorInfo.From(exception, category),
+            continuation = finalRoot is null ? null : Envelope.CommandContinuation.Packet(finalRoot, inspect: true)
         });
     }
 

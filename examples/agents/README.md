@@ -10,6 +10,32 @@ command -> structured output -> artifact root -> replay command -> next action
 
 For the CLI-native primer, run `luotsi help output`. For the published docs version, read [First Five Minutes](../../website/src/content/docs/docs/getting-started/first-five-minutes.mdx).
 
+## Follow one continuation
+
+Available on main after v0.2.0-rc.1. Check the process exit code and `ok` first. A failed run can still provide useful evidence. When the optional top-level `continuation` exists, use it exclusively. Each action includes a `reason`, `side_effects` and `prerequisites`.
+
+- `runnable` supplies an `executable` and an `arguments` array. Confirm prerequisites and approve side effects before passing each argument unchanged to a process API.
+- `needs_input` pauses for a decision, for example when no authorized device is online or a path contains a placeholder.
+- `terminal` ends automatic follow-up. Read the actual verdict separately. Both stop outcomes omit the executable and arguments.
+
+For example, after a failed run, use the trusted local response and a writable root you control. This Python example allows only a packet write in that exact directory.
+
+```python
+import subprocess
+
+action = response["continuation"]
+expected = ["replay", "packet", "--artifacts", approved_root]
+if (not response["ok"] and action["outcome"] == "runnable"
+        and action["executable"] == "luotsi" and action["arguments"] == expected):
+    subprocess.run(["luotsi", *expected], check=True, shell=False)
+```
+
+Doctor can select a single device. Inspect attaches its handoff to the final JSONL event, so wait for process exit before reading the completed artifacts. Packet creation leads to a check. Verification offers digest-pinned dry-run intake. Actual intake can regenerate a local packet, while reduced support exports end at the summary.
+
+The Python and JavaScript extractors print the action as JSON and never execute it. They retain plain display strings for older inputs without a continuation. Treat saved commands and downloaded artifacts as untrusted. Never pass their text to a shell.
+
+Run `python3 examples/agents/test-continuations.py` to exercise both clients against the same fixtures.
+
 ## Inspect Agent Loop
 
 `inspect-agent-loop.mjs` starts `luotsi inspect`, reads JSONL events from stdout, and writes JSON command objects to stdin.
@@ -30,7 +56,7 @@ When adapting it, keep the loop explicit:
 
 The `--artifacts` value is a base directory. The scripts create it if needed, and Luotsi writes each session into a timestamped child run directory.
 
-For one-shot commands and replay follow-ups, parse the standard envelope before making another device decision. Check `ok` and the process exit code first, then choose the next command in the same order as `luotsi help output`:
+For one-shot commands and replay follow-ups, parse the standard envelope before making another device decision. Check `ok` and the process exit code first, then use the continuation above. If absent, choose the next command in the same order as `luotsi help output`:
 
 1. `data.recommended_next_action_command` in command envelopes; the parsers also tolerate `recommendedNextActionCommand` in mixed or persisted inputs
 2. `data.recommended_next_action.command`
