@@ -23,7 +23,7 @@ luotsi update [--version <tag>] [--channel stable|prerelease] [--dry-run] [--det
   - `luotsi artifacts info <artifact-root-or-run-id-or-package.zip>` or `luotsi artifacts info --last [--artifacts <directory>]` summarizes one bundle without opening or changing it.
 - Package and redaction:
   - `artifacts pack` writes `luotsi-artifact-package.json` into the zip (schema/version, run id, created timestamp, category counts, recommended unpack-time commands, and packed file paths).
-  - Packages are exact copies by default. `--redact lab-safe` opt-in redacts obvious secrets from text-like entries, leaves source artifacts and binary media unchanged, and records redaction counts in the manifest.
+  - Packages are exact copies by default. `--redact lab-safe` opt-in redacts obvious secrets from text-like entries, leaves source artifacts and binary media unchanged, and records redaction counts in the manifest. Check `data.manifest.redaction.unreviewed_media_count` and `other_uninspected_count` before sharing. Older manifests can have unknown coverage. `--require-lab-safe` checks the declared mode only. Review screenshots, recordings and other copied files yourself.
 - Validation and safety gates:
   - `luotsi artifacts verify <package.zip> [--require-lab-safe]` validates a received package without writing files.
   - `artifacts verify` and `artifacts info <package.zip>` require the manifest, check archive entries against it, report SHA-256 plus lab-safe redaction status, and return checksum-verified unpack plus `replay packet --check` handoff commands without extracting.

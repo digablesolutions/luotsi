@@ -190,6 +190,11 @@ internal sealed class AppCommandHumanFormatter(IConsoleIo console)
         var lines = new List<string>();
 
         AddScalar(lines, value, "status");
+        if (value.TryGetProperty("manifest", out var manifest) && manifest.ValueKind == JsonValueKind.Object &&
+            manifest.TryGetProperty("redaction", out var redaction) && redaction.ValueKind == JsonValueKind.Object)
+        {
+            AddScalar(lines, redaction, "warning");
+        }
         AddScalar(lines, value, "ready");
         AddScalar(lines, value, "fix");
         AddScalar(lines, value, "serial");

@@ -37,6 +37,13 @@ Use `luotsi artifacts info <artifact.zip>` to inspect and validate a package man
 | `mode` | string | yes | Redaction mode used while writing zip entries. Current values: `lab-safe` or `off`. |
 | `redacted_file_count` | integer | yes | Number of text-like package entries whose contents changed during packaging. |
 | `text_file_count` | integer | yes | Number of package entries considered text-like by the packaging policy. |
+| `scope` | string | no | `text_only` for lab-safe, `none` for off. |
+| `coverage` | string | no | `counted` when both counts are available, otherwise `unknown`. |
+| `unreviewed_media_count` | integer | no | Images and video copied unchanged, identified by extension (PNG, JPG, JPEG, WebP, BMP, GIF, MP4, WebM, MOV, MKV, H264). |
+| `other_uninspected_count` | integer | no | Other files copied without text redaction, including unknown extensions. |
+| `warning` | string | no | Review reminder for unknown coverage or nonzero counts. |
+
+Check `data.manifest.redaction` in pack previews, pack, verify and intake results. Luotsi derives counts from file names when both fields are present. Treat missing counts on older manifests as unknown. The `--require-lab-safe` gate checks the declared mode only. A matching mode or zero counts cannot certify that an archive is safe to share. Review text for missed secrets and inspect copied content before handing it off.
 
 `lab-safe` is conservative and intended for support, CI, and agent handoff. It redacts obvious secrets from text-like entries and copies binary media byte-for-byte; it does not mutate source artifact files.
 
@@ -69,7 +76,11 @@ Each `recommended_commands` item is an object with:
   "redaction": {
     "mode": "lab-safe",
     "redacted_file_count": 1,
-    "text_file_count": 1
+    "text_file_count": 2,
+    "scope": "text_only",
+    "coverage": "counted",
+    "unreviewed_media_count": 0,
+    "other_uninspected_count": 0
   },
   "recommended_commands": [
     {

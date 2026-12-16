@@ -85,6 +85,8 @@ Artifacts:
   By default packages are exact copies. Use --redact lab-safe to redact
   obvious secrets from text-like zip entries while leaving source artifacts
   and binary media unchanged; the manifest records the redaction policy used.
+  --require-lab-safe checks the declared mode only. Review unreviewed media
+  and other uninspected files before sharing. Older counts may be unknown.
   Use --dry-run to preview the output path, manifest, and entry count without
   writing.
   artifacts unpack extracts a zip into a local artifact root with zip-slip
