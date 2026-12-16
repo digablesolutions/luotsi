@@ -530,7 +530,7 @@ public sealed partial class AppTests
         Assert.Contains("luotsi artifacts info (<artifact-root-or-run-id-or-package.zip> | --last [--artifacts <directory>])", console.ErrorLines[0], StringComparison.Ordinal);
         Assert.Contains("luotsi artifacts open (<artifact-root-or-run-id> | --last [--artifacts <directory>]) [--dry-run]", console.ErrorLines[0], StringComparison.Ordinal);
         Assert.Contains("luotsi artifacts pack <artifact-root-or-run-id>", console.ErrorLines[0], StringComparison.Ordinal);
-        Assert.Contains("[--redact lab-safe|off]", console.ErrorLines[0], StringComparison.Ordinal);
+        Assert.Contains("[--redact lab-safe|off|support]", console.ErrorLines[0], StringComparison.Ordinal);
         Assert.Contains("luotsi artifacts verify <artifact.zip>", console.ErrorLines[0], StringComparison.Ordinal);
         Assert.Contains("luotsi artifacts verify <artifact.zip> [--output <directory>] [--require-lab-safe] [--sha256 <digest>]", console.ErrorLines[0], StringComparison.Ordinal);
         Assert.Contains("[--require-lab-safe]", console.ErrorLines[0], StringComparison.Ordinal);

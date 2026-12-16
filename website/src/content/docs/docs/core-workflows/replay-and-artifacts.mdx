@@ -206,3 +206,17 @@ luotsi replay scenario-draft --artifacts ./artifacts/failing-run --output ./scen
 - [Inspect and scenarios](../inspect-and-scenarios/)
 - [Replay graph and clusters](../../reference/replay-graph-and-clusters/)
 - [Output envelopes](../../reference/output-envelopes/)
+
+## Send a reduced support summary
+
+Available on main after v0.2.0-rc.1. Use a new ZIP outside your artifact root.
+
+```bash
+luotsi artifacts pack ./artifacts/my-run --redact support --output support.zip --dry-run
+luotsi artifacts pack ./artifacts/my-run --redact support --output support.zip
+luotsi artifacts verify support.zip
+```
+
+Review the ZIP name, timestamps and counts before sharing. Only aggregate session and failure counts and omission decisions survive. Logs, UI, credentials, media and unknown files stay local. Keep the source for replay and execution checks. Share only the ZIP, since local output can expose paths.
+
+To include one original image or recording up to 64 MiB, review its metadata, frames and audio, then add `--approve-media-sha256 <hex>` to both pack commands using its locally computed digest. Those bytes are unchanged. Verify or intake checks payload hashes against the sender declaration. Counts and privacy remain the sender’s responsibility. Check the entire ZIP with `--sha256` using an independently trusted digest.

@@ -11,7 +11,7 @@ using Luotsi.Cli.View.Session;
 
 namespace Luotsi.Cli.Artifacts;
 
-internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFolderOpener artifactOpener, TimeProvider timeProvider, IEnvironmentVariables environment)
+internal sealed partial class ArtifactCommandService(IFileSystem fileSystem, IArtifactFolderOpener artifactOpener, TimeProvider timeProvider, IEnvironmentVariables environment)
 {
     private const string MarkdownIndexFileName = ArtifactSession.ArtifactIndexFileName;
     private const string HtmlIndexFileName = ArtifactSession.ArtifactHtmlIndexFileName;
@@ -201,11 +201,19 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         }
     }
 
-    public async Task<ArtifactPackResult> PackAsync(string target, string? searchRoot, string? output, bool force, bool dryRun, string? redactionMode)
+    public async Task<ArtifactPackResult> PackAsync(string target, string? searchRoot, string? output, bool force, bool dryRun, string? redactionMode, string? approval = null)
     {
         var redactionPolicy = ParseRedactionMode(redactionMode);
         var artifactRoot = ArtifactRootResolver.ResolveArtifactRoot(_fileSystem, target, searchRoot, _environment, preferWorkspaceHome: true);
         var outputPath = ResolveOutputPath(artifactRoot, output);
+        if (redactionPolicy == "support")
+        {
+            return await PackSupportAsync(artifactRoot, outputPath, force, dryRun, approval).ConfigureAwait(false);
+        }
+        if (approval is not null)
+        {
+            throw new UsageException("--approve-media-sha256 requires --redact support.");
+        }
         if (_fileSystem.FileExists(outputPath) && !force)
         {
             throw new UsageException($"Artifact pack output '{outputPath}' already exists. Use --force to overwrite it.");
@@ -268,7 +276,7 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         var normalizedExpectedSha256 = NormalizeExpectedSha256(expectedSha256);
         var outputDirectory = ResolveUnpackOutputPath(packagePath, output);
         var packageManifest = ReadPackageManifest(packagePath);
-        var entries = ValidateArtifactPackage(packagePath, outputDirectory, force: true, packageManifest);
+        var entries = ValidateArtifactPackage(packagePath, outputDirectory, force: true, ref packageManifest);
         var shareSafety = ResolveShareSafety(packageManifest);
         var blockers = ResolveVerifyBlockers(shareSafety, requireLabSafe);
         var status = blockers.Count > 0 ? "blocked" : "valid";
@@ -321,7 +329,7 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
 
         var sha256 = await ComputeSha256Async(packagePath).ConfigureAwait(false);
         var verification = VerifyPackageSha256(packagePath, normalizedExpectedSha256, sha256);
-        var entries = ValidateArtifactPackage(packagePath, outputDirectory, force, packageManifest);
+        var entries = ValidateArtifactPackage(packagePath, outputDirectory, force, ref packageManifest);
         var manifestOutputPath = Path.Join(outputDirectory, PackageManifestFileName);
         string? indexPath = null;
         if (!dryRun)
@@ -436,7 +444,7 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
     {
         var outputDirectory = ResolveUnpackOutputPath(packagePath, null);
         var packageManifest = ReadPackageManifest(packagePath);
-        var entries = ValidateArtifactPackage(packagePath, outputDirectory, force: true, packageManifest);
+        var entries = ValidateArtifactPackage(packagePath, outputDirectory, force: true, ref packageManifest);
         var sha256 = await ComputeSha256Async(packagePath).ConfigureAwait(false);
         var unpackForce = _fileSystem.DirectoryExists(outputDirectory) ? " --force" : string.Empty;
         var shareSafety = ResolveShareSafety(packageManifest);
@@ -591,7 +599,8 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
                 ReadCategoryCounts(categoryCountsElement),
                 commands,
                 files,
-                redaction);
+                redaction,
+                ReadSupportExport(root, files, redaction, runId, commands.Length));
         }
         catch (JsonException ex)
         {
@@ -760,7 +769,7 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         return count;
     }
 
-    private int ValidateArtifactPackage(string packagePath, string outputDirectory, bool force, ArtifactPackageManifestResult manifest)
+    private int ValidateArtifactPackage(string packagePath, string outputDirectory, bool force, ref ArtifactPackageManifestResult manifest)
     {
         var fullOutputDirectory = Path.GetFullPath(outputDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var count = 0;
@@ -787,6 +796,11 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
             count++;
         }
 
+        if (manifest.SupportExport is { } support)
+        {
+            VerifySupportPayload(archive, support);
+            manifest = manifest with { SupportExport = support with { Integrity = "payload_hashes_verified" } };
+        }
         var missingManifestFiles = manifest.Files
             .Where(file => !seenEntries.Contains(file))
             .Order(StringComparer.OrdinalIgnoreCase)
@@ -973,7 +987,8 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         {
             RedactionModeOff => RedactionModeOff,
             RedactionModeLabSafe => RedactionModeLabSafe,
-            _ => throw new UsageException("Option --redact must be one of: off, lab-safe.")
+            "support" => "support",
+            _ => throw new UsageException("Option --redact must be one of: off, lab-safe, support.")
         };
     }
 
@@ -1125,6 +1140,7 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
     }
 
     private static string ResolveShareSafety(ArtifactPackageManifestResult manifest) =>
+        manifest.SupportExport is not null ? "support_review_required" :
         string.Equals(manifest.Redaction?.Mode, RedactionModeLabSafe, StringComparison.Ordinal)
             ? "lab_safe"
             : "not_redacted";
@@ -1226,6 +1242,10 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         builder.AppendLine($"- Package: `{EscapeMarkdown(result.Package)}`");
         builder.AppendLine($"- Output: `{EscapeMarkdown(result.OutputDirectory)}`");
         builder.AppendLine($"- Share safety: `{EscapeMarkdown(result.ShareSafety)}`");
+        if (result.Manifest.SupportExport is { } support)
+        {
+            builder.AppendLine($"- **Support export** {support.Warning}");
+        }
         if (result.Manifest.Redaction is { } redaction)
         {
             builder.AppendLine($"- Redaction scope: `{redaction.Scope}`");
@@ -1474,7 +1494,8 @@ internal sealed record ArtifactPackageManifestResult(
     ArtifactCategoryCountsResult CategoryCounts,
     IReadOnlyList<ArtifactRecommendedCommandResult> RecommendedCommands,
     IReadOnlyList<string> Files,
-    ArtifactPackageRedactionResult? Redaction = null);
+    ArtifactPackageRedactionResult? Redaction = null,
+    SupportExport? SupportExport = null);
 
 internal static class ArtifactPackageJson
 {

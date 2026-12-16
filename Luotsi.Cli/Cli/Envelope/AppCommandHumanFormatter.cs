@@ -206,6 +206,13 @@ internal sealed class AppCommandHumanFormatter(IConsoleIo console)
             AddScalar(lines, redaction, "scope");
             AddScalar(lines, redaction, "warning");
         }
+        if (manifest.ValueKind == JsonValueKind.Object && manifest.TryGetProperty("support_export", out var support) && support.ValueKind == JsonValueKind.Object)
+        {
+            AddScalar(lines, support, "integrity");
+            AddScalar(lines, support, "warning");
+            var declaration = support.GetProperty("sender_declaration");
+            foreach (var field in declaration.EnumerateObject()) AddScalar(lines, declaration, field.Name);
+        }
         AddScalar(lines, value, "ready");
         AddScalar(lines, value, "fix");
         AddScalar(lines, value, "serial");

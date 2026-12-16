@@ -51,7 +51,8 @@ internal sealed class ArtifactCommandHost(
     private Task<ArtifactPackResult> PackAsync(CliOptions options)
     {
         var target = RequireTarget(options, "pack", "<artifact-root-or-run-id>");
-        return _artifactCommandService.PackAsync(target, options.Get("artifacts"), options.Get("output"), options.HasFlag("force"), options.HasFlag("dry-run"), options.Get("redact"));
+        return _artifactCommandService.PackAsync(target, options.Get("artifacts"), options.Get("output"), options.HasFlag("force"), options.HasFlag("dry-run"), options.Get("redact"),
+            options.HasFlag("approve-media-sha256") ? options.Require("approve-media-sha256") : null);
     }
 
     private Task<ArtifactVerifyResult> VerifyAsync(CliOptions options)
