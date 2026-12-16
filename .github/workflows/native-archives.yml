@@ -17,7 +17,7 @@ jobs:
   smoke:
     name: Run ${{ matrix.rid }} archive
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -48,7 +48,7 @@ jobs:
           name: ${{ inputs.artifact-prefix }}${{ matrix.rid }}
           path: candidate
 
-      - name: Verify native execution outside checkout
+      - name: Verify native launch, installation and upgrade recovery
         shell: bash
         env:
           RID: ${{ matrix.rid }}
@@ -58,7 +58,7 @@ jobs:
           packages=(candidate/*.zip candidate/*.tar.gz)
           [[ ${#packages[@]} == 1 ]] || { echo "Expected exactly one archive"; exit 1; }
           trap 'cat smoke.log >> "$GITHUB_STEP_SUMMARY"' EXIT
-          python eng/ci/smoke-archive.py "${packages[0]}" "$RID" "$(git rev-parse HEAD)" | tee smoke.log
+          python eng/ci/smoke-archive.py "${packages[0]}" "$RID" "$(git rev-parse HEAD)" --install | tee smoke.log
 
       - name: Preserve sanitized smoke results
         if: always()

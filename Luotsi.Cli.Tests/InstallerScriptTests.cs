@@ -26,10 +26,10 @@ public sealed partial class AppTests
         Assert.Contains("Get-Variable -Name LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue", script, StringComparison.Ordinal);
         Assert.Contains("$exitCode = Get-NativeLastExitCode", script, StringComparison.Ordinal);
 
-        var catchBlock = Slice(script, "catch {", "finally {");
-        Assert.Contains("if (-not $installCommitted)", catchBlock, StringComparison.Ordinal);
+        var rollbackBlock = Slice(script, "finally {", "if (Test-Path -LiteralPath $tempRoot)");
+        Assert.Contains("if ($swapStarted -and -not $installCommitted -and", rollbackBlock, StringComparison.Ordinal);
         AssertOrdered(
-            catchBlock,
+            rollbackBlock,
             "Remove-Item -LiteralPath $currentDirectory -Recurse -Force -ErrorAction SilentlyContinue",
             "Move-Item -LiteralPath $previousDirectory -Destination $currentDirectory");
     }

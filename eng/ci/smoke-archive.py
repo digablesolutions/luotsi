@@ -28,7 +28,7 @@ def check_host(rid):
     return arch
 
 
-def smoke(archive, rid, revision, root):
+def smoke(archive, rid, revision, root, install):
     arch = check_host(rid)
     with archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
@@ -48,8 +48,16 @@ def smoke(archive, rid, revision, root):
     work = root / "work"
     work.mkdir()
 
+    version = verify_cli(cli, work, None, arch, revision)
+    if install:
+        from installer import exercise
+        exercise(root, archive.resolve(), rid, version.removeprefix("luotsi "),
+                 lambda shim, home, env: verify_cli(shim, home, env, arch, revision))
+
+
+def verify_cli(cli, work, env, arch, revision):
     def run(*args):
-        result = subprocess.run([str(cli), *args], cwd=work, capture_output=True, timeout=60)
+        result = subprocess.run([str(cli), *args], cwd=work, env=env, capture_output=True, timeout=60)
         require(result.returncode == 0, f"Archived CLI failed {args[0]} with exit {result.returncode}.")
         return result.stdout + result.stderr if args == ("--help",) else result.stdout
 
@@ -77,6 +85,7 @@ def smoke(archive, rid, revision, root):
     require(provenance["architecture"] == arch and "luotsi " + provenance["version"] == version,
             "Architecture or version changed during replay.")
     print(f"Passed help, source revision {revision}, process architecture {arch} and offline replay.")
+    return version
 
 
 if __name__ == "__main__":
@@ -84,8 +93,9 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("rid")
     parser.add_argument("revision")
+    parser.add_argument("--install", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP")) as directory:
         root = Path(directory).resolve()
         require(not root.is_relative_to(Path.cwd()), "Smoke test must run outside the checkout.")
-        smoke(args.archive, args.rid, args.revision, root)
+        smoke(args.archive, args.rid, args.revision, root, args.install)

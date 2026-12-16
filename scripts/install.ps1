@@ -328,6 +328,7 @@ $archivePath = Join-Path $tempRoot $archiveName
 $checksumPath = Join-Path $tempRoot "SHA256SUMS"
 $extractDirectory = Join-Path $tempRoot "payload"
 $installCommitted = $false
+$swapStarted = $false
 
 try {
     Ensure-Directory $tempRoot
@@ -361,7 +362,9 @@ try {
         Invoke-InstallFileOperation { Remove-Item -LiteralPath $previousDirectory -Recurse -Force } "Remove previous install directory"
     }
 
-    if (Test-Path -LiteralPath $currentDirectory) {
+    $hadCurrent = Test-Path -LiteralPath $currentDirectory
+    $swapStarted = $true
+    if ($hadCurrent) {
         Invoke-InstallFileOperation { Move-Item -LiteralPath $currentDirectory -Destination $previousDirectory } "Move current install directory aside"
     }
 
@@ -395,8 +398,8 @@ try {
         Write-Host "  PATH already contains '$binDirectory'."
     }
 }
-catch {
-    if (-not $installCommitted) {
+finally {
+    if ($swapStarted -and -not $installCommitted -and (-not $hadCurrent -or (Test-Path -LiteralPath $previousDirectory))) {
         if (Test-Path -LiteralPath $currentDirectory) {
             Remove-Item -LiteralPath $currentDirectory -Recurse -Force -ErrorAction SilentlyContinue
         }
@@ -406,9 +409,6 @@ catch {
         }
     }
 
-    throw
-}
-finally {
     if (Test-Path -LiteralPath $tempRoot) {
         Remove-Item -LiteralPath $tempRoot -Recurse -Force
     }

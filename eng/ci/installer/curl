@@ -1,0 +1,27 @@
+#!/bin/sh
+# Serve only the expected GitHub requests from the disposable release directory.
+set -eu
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -o) shift; output=$1 ;;
+        https://*) url=$1 ;;
+    esac
+    shift
+done
+case "$url" in
+    "https://api.github.com/repos/digablesolutions/luotsi/releases/tags/$TEST_TAG")
+        printf '{"tag_name":"%s"}\n' "$TEST_TAG" ;;
+    "https://github.com/digablesolutions/luotsi/releases/download/$TEST_TAG/$TEST_ASSET")
+        if [ "$TEST_FAULT" = interrupted ]; then
+            printf partial > "$output"
+            echo 'simulated interruption' >&2
+            exit 18
+        fi
+        cp "$TEST_ARCHIVE" "$output"
+        if [ "$TEST_FAULT" = corrupt ]; then printf x >> "$output"; fi ;;
+    "https://github.com/digablesolutions/luotsi/releases/download/$TEST_TAG/SHA256SUMS")
+        cp "$TEST_SUMS" "$output" ;;
+    https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-lgpl-shared-9.1.tar.xz)
+        exec "$TEST_CURL" -fsSL --retry 3 "$url" -o "$output" ;;
+    *) exit 22 ;;
+esac
