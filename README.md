@@ -41,6 +41,8 @@ Public docs: [digablesolutions.github.io/luotsi](https://digablesolutions.github
 
 ## Install
 
+[Check compatibility and dated CI evidence](https://digablesolutions.github.io/luotsi/docs/getting-started/installation/#compatibility) for the latest stable download and development builds. The table separates host tests, packaged CLI launches and Android interaction.
+
 Windows:
 
 ```powershell

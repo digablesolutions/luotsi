@@ -1,22 +1,27 @@
 name: Pages
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: [CI, Release]
+    branches: [main, 'v*']
+    types: [completed]
+  schedule:
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'workflow_run' && github.event.workflow_run.event != 'push' && github.run_id || 'deploy' }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.name == 'Release'))
     name: Build website
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -40,6 +45,12 @@ jobs:
       - name: Install website dependencies
         working-directory: website
         run: npm ci
+
+      - name: Collect CI and stable release evidence
+        working-directory: website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/compatibility.mjs
 
       - name: Build website
         working-directory: website

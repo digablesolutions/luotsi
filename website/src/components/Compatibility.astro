@@ -1,0 +1,38 @@
+---
+import results from './compatibility.json';
+const base = 'https://github.com/digablesolutions/luotsi';
+---
+<p>Evidence checked {results[0].generated} UTC. Dates below refer to the workflow runs.</p>
+{results.map(result => (
+  <section>
+    <h3>{result.channel} · <a href={result.channel === 'Stable' ? base + '/releases/tag/' + result.ref : base + '/commit/' + result.sha}>{result.ref}</a></h3>
+    <p>
+      <a href={base + '/commit/' + result.sha}>{result.sha.slice(0, 8)}</a>
+      {' · '}
+      {result.runUrl ? <a href={result.runUrl}>{result.date} UTC · {result.conclusion}</a> : 'No completed run for this revision'}
+    </p>
+    <table aria-label={result.channel + ' compatibility'}>
+      <thead>
+        <tr><th>Host</th><th>Tests</th><th>Built</th><th>Launched</th><th>Emulator</th><th>Phone</th></tr>
+      </thead>
+      <tbody>
+        {result.rows.map(row => (
+          <tr>
+            <th scope="row">{row.label}</th>
+            {row.checks.map(cell => (
+              <td>{cell.url ? <a href={cell.url}>{cell.status}</a> : cell.status}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+))}
+<style>
+  section table[aria-label] {
+    min-width: 0;
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+</style>
