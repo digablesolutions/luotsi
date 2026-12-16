@@ -277,6 +277,19 @@ function Get-DownloadPlan {
         }
 
         "linux-x64" {
+            # The default build has a stable asset name, also used by scripts/install.sh.
+            # Skip the rate-limited GitHub release API for this CI path.
+            if ($ResolvedVersion -eq "9.1") {
+                $archive = "ffmpeg-n9.1-latest-linux64-lgpl-shared-9.1.tar.xz"
+                return [pscustomobject]@{
+                    Strategy = "archive"
+                    ArchiveName = $archive
+                    Url = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/$archive"
+                    ExtractSubdirectory = "lib"
+                    FilePatterns = @("*.so", "*.so.*")
+                }
+            }
+
             return [pscustomobject]@{
                 Strategy = "archive"
                 GitHubOwner = "BtbN"

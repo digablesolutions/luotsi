@@ -9,7 +9,23 @@ $function = $ast.Find({ param($node)
     $node.Name -eq "Test-RequiredNativeLibraries"
 }, $true)
 if ($null -eq $function) { throw "Required ABI check function is missing" }
-# Execute only this pure file-presence check, never the downloader's top level.
+# Exercise the plan without loading the downloader or contacting GitHub.
+$planner = $ast.Find({ param($node)
+    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq "Get-DownloadPlan"
+}, $true).Body.GetScriptBlock()
+$linux = & $planner -ResolvedPlatform linux-x64 -ResolvedVersion "9.1"
+$archive = "ffmpeg-n9.1-latest-linux64-lgpl-shared-9.1.tar.xz"
+if ($linux.GitHubOwner -or $linux.ArchiveName -ne $archive -or
+    $linux.Url -ne "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/$archive") {
+    throw "Linux x64 must download the default archive without a GitHub API lookup."
+}
+$custom = & $planner -ResolvedPlatform linux-x64 -ResolvedVersion "9.0"
+if (-not $custom.GitHubOwner -or $archive -match $custom.AssetPattern -or
+    "ffmpeg-n9.0-latest-linux64-lgpl-shared-9.0.tar.xz" -notmatch $custom.AssetPattern) {
+    throw "Nondefault Linux versions must retain version-specific release discovery."
+}
+
 $check = $function.Body.GetScriptBlock()
 $testRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("luotsi-abi-test-" + [guid]::NewGuid().ToString("N"))
 [System.IO.Directory]::CreateDirectory($testRoot) | Out-Null
