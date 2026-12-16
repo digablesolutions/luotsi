@@ -13,15 +13,23 @@ namespace Luotsi.Cli.Tests;
 
 public sealed class ScenarioGovernancePolicyTests
 {
+    private static readonly string UserRoot = Path.Join(Path.GetTempPath(), "luotsi-test-user");
+    private static readonly string LabRoot = OperatingSystem.IsWindows()
+        ? Path.Join(UserRoot, "Luotsi", "lab")
+        : Path.Join(UserRoot, ".local", "share", "luotsi", "lab");
+    private static readonly string HealthRoot = Path.Join(LabRoot, "device-health");
+
+    private static FakeEnvironmentVariables CreateUserEnvironment() => new(new Dictionary<string, string>
+    {
+        [OperatingSystem.IsWindows() ? "LOCALAPPDATA" : "HOME"] = UserRoot
+    });
+
     [Fact]
     public async Task ApplyAsync_AutoQuarantines_Device_And_Requires_PassThreshold_To_Release()
     {
         var fileSystem = new FakeFileSystem();
         var timeProvider = new ManualTimeProvider(DateTimeOffset.Parse("2026-05-28T09:00:00Z", null, System.Globalization.DateTimeStyles.RoundtripKind));
-        var environment = new FakeEnvironmentVariables(new Dictionary<string, string>
-        {
-            ["LOCALAPPDATA"] = @"C:\Users\Test\AppData\Local"
-        });
+        var environment = CreateUserEnvironment();
         var quarantineStore = new LabQuarantineStore(fileSystem, timeProvider, environment);
         var registry = new ScenarioDeviceHealthRegistry(fileSystem, timeProvider, environment);
         var coordinator = new ScenarioGovernancePolicyCoordinator(registry, quarantineStore);
@@ -45,11 +53,11 @@ public sealed class ScenarioGovernancePolicyTests
         Assert.Equal("quarantined", secondFailure.DeviceHealth!.State);
         Assert.True(secondFailure.DeviceHealth.AutoQuarantined);
         Assert.NotNull(secondFailure.DeviceHealth.RegistryFile);
-        Assert.Contains(@"C:\Users\Test\AppData\Local\Luotsi\lab\device-health", secondFailure.DeviceHealth.RegistryFile!, StringComparison.Ordinal);
+        Assert.Contains(HealthRoot, secondFailure.DeviceHealth.RegistryFile!, StringComparison.Ordinal);
         var quarantine = quarantineStore.TryGetBySerial("usb-1");
         Assert.NotNull(quarantine);
         Assert.Equal("automatic", quarantine!.Source);
-        Assert.Contains(@"C:\Users\Test\AppData\Local\Luotsi\lab\quarantines", quarantine.QuarantineFile, StringComparison.Ordinal);
+        Assert.Contains(Path.Join(LabRoot, "quarantines"), quarantine.QuarantineFile, StringComparison.Ordinal);
 
         timeProvider.Advance(TimeSpan.FromMinutes(1));
         var firstPass = await coordinator.ApplyAsync(
@@ -75,10 +83,7 @@ public sealed class ScenarioGovernancePolicyTests
     {
         var fileSystem = new FakeFileSystem();
         var timeProvider = new ManualTimeProvider(DateTimeOffset.Parse("2026-05-28T09:00:00Z", null, System.Globalization.DateTimeStyles.RoundtripKind));
-        var environment = new FakeEnvironmentVariables(new Dictionary<string, string>
-        {
-            ["LOCALAPPDATA"] = @"C:\Users\Test\AppData\Local"
-        });
+        var environment = CreateUserEnvironment();
         var registry = new ScenarioDeviceHealthRegistry(fileSystem, timeProvider, environment);
 
         var snapshot = await registry.RecordAsync(
@@ -87,7 +92,7 @@ public sealed class ScenarioGovernancePolicyTests
             CreateLabInfrastructureFailure(),
             CreateConfiguration(ScenarioCiPolicyMode.Advisory, retryBudget: 1, passThreshold: 2));
 
-        var files = fileSystem.GetFiles(@"C:\Users\Test\AppData\Local\Luotsi\lab\device-health", "*", SearchOption.AllDirectories);
+        var files = fileSystem.GetFiles(HealthRoot, "*", SearchOption.AllDirectories);
         Assert.Contains(files, file => string.Equals(file, snapshot.RegistryFile, StringComparison.Ordinal));
         Assert.DoesNotContain(files, file => file.Contains(".tmp-", StringComparison.Ordinal));
     }
@@ -271,10 +276,7 @@ public sealed class ScenarioGovernancePolicyTests
     {
         var fileSystem = new FakeFileSystem();
         var timeProvider = new ManualTimeProvider(DateTimeOffset.Parse("2026-05-28T09:00:00Z", null, System.Globalization.DateTimeStyles.RoundtripKind));
-        var environment = new FakeEnvironmentVariables(new Dictionary<string, string>
-        {
-            ["LOCALAPPDATA"] = @"C:\Users\Test\AppData\Local"
-        });
+        var environment = CreateUserEnvironment();
         var quarantineStore = new LabQuarantineStore(fileSystem, timeProvider, environment);
         var registry = new ScenarioDeviceHealthRegistry(fileSystem, timeProvider, environment);
         var coordinator = new ScenarioGovernancePolicyCoordinator(registry, quarantineStore);
@@ -296,12 +298,9 @@ public sealed class ScenarioGovernancePolicyTests
     {
         var fileSystem = new ThrowingPolicyFileSystem(
             new FakeFileSystem(),
-            static path => path.Contains(@"Luotsi\lab\device-health", StringComparison.Ordinal));
+            static path => Path.GetDirectoryName(path) == HealthRoot);
         var timeProvider = new ManualTimeProvider(DateTimeOffset.Parse("2026-05-28T09:00:00Z", null, System.Globalization.DateTimeStyles.RoundtripKind));
-        var environment = new FakeEnvironmentVariables(new Dictionary<string, string>
-        {
-            ["LOCALAPPDATA"] = @"C:\Users\Test\AppData\Local"
-        });
+        var environment = CreateUserEnvironment();
         var quarantineStore = new LabQuarantineStore(fileSystem, timeProvider, environment);
         var registry = new ScenarioDeviceHealthRegistry(fileSystem, timeProvider, environment);
         var coordinator = new ScenarioGovernancePolicyCoordinator(registry, quarantineStore);
@@ -310,6 +309,7 @@ public sealed class ScenarioGovernancePolicyTests
             CreateRunResult("failed", CreateAllocation("usb-1", "offline", "unavailable"), CreateLabInfrastructureFailure()),
             CreateConfiguration(ScenarioCiPolicyMode.Advisory, retryBudget: 1, passThreshold: 2));
 
+        Assert.True(fileSystem.WriteFailed);
         Assert.Null(result.DeviceHealth);
         Assert.Null(result.CiPolicy);
         var warning = Assert.Single(result.MetadataWarnings!);
@@ -322,12 +322,9 @@ public sealed class ScenarioGovernancePolicyTests
     {
         var fileSystem = new ThrowingPolicyFileSystem(
             new FakeFileSystem(),
-            static path => path.Contains(@"Luotsi\lab\device-health", StringComparison.Ordinal));
+            static path => Path.GetDirectoryName(path) == HealthRoot);
         var timeProvider = new ManualTimeProvider(DateTimeOffset.Parse("2026-05-28T09:00:00Z", null, System.Globalization.DateTimeStyles.RoundtripKind));
-        var environment = new FakeEnvironmentVariables(new Dictionary<string, string>
-        {
-            ["LOCALAPPDATA"] = @"C:\Users\Test\AppData\Local"
-        });
+        var environment = CreateUserEnvironment();
         var quarantineStore = new LabQuarantineStore(fileSystem, timeProvider, environment);
         var registry = new ScenarioDeviceHealthRegistry(fileSystem, timeProvider, environment);
         var coordinator = new ScenarioGovernancePolicyCoordinator(registry, quarantineStore);
@@ -362,6 +359,7 @@ public sealed class ScenarioGovernancePolicyTests
             exception,
             CreateConfiguration(ScenarioCiPolicyMode.Advisory, retryBudget: 1, passThreshold: 2));
 
+        Assert.True(fileSystem.WriteFailed);
         Assert.Same(exception, returned);
         var updated = Assert.IsType<ScenarioRunFailureData>(ScenarioFailureDetails.TryGetData(exception));
         Assert.Null(updated.DeviceHealth);
@@ -376,10 +374,7 @@ public sealed class ScenarioGovernancePolicyTests
     {
         var fileSystem = new FakeFileSystem();
         var timeProvider = new ManualTimeProvider(DateTimeOffset.Parse("2026-05-28T09:00:00Z", null, System.Globalization.DateTimeStyles.RoundtripKind));
-        var environment = new FakeEnvironmentVariables(new Dictionary<string, string>
-        {
-            ["LOCALAPPDATA"] = @"C:\Users\Test\AppData\Local"
-        });
+        var environment = CreateUserEnvironment();
         var artifacts = ArtifactSession.Create(CliOptions.Parse(["run"]), fileSystem, timeProvider, environment, preferWorkspaceHome: true);
         var factory = new ScenarioRunEventCoordinatorFactory(fileSystem, timeProvider, CreateProvenance(), new FakeConsole());
         await using var coordinator = factory.Create(null, artifacts, "/tmp/scenarios/login.json", ScenarioProgressMode.Quiet);
@@ -410,10 +405,7 @@ public sealed class ScenarioGovernancePolicyTests
     {
         var fileSystem = new FakeFileSystem();
         var timeProvider = new ManualTimeProvider(DateTimeOffset.Parse("2026-05-28T09:00:00Z", null, System.Globalization.DateTimeStyles.RoundtripKind));
-        var environment = new FakeEnvironmentVariables(new Dictionary<string, string>
-        {
-            ["LOCALAPPDATA"] = @"C:\Users\Test\AppData\Local"
-        });
+        var environment = CreateUserEnvironment();
         var artifacts = ArtifactSession.Create(CliOptions.Parse(["run"]), fileSystem, timeProvider, environment, preferWorkspaceHome: true);
         var factory = new ScenarioRunEventCoordinatorFactory(fileSystem, timeProvider, CreateProvenance(), new FakeConsole());
         await using var coordinator = factory.Create(null, artifacts, "/tmp/scenarios/login.json", ScenarioProgressMode.Quiet);
@@ -725,10 +717,18 @@ public sealed class ScenarioGovernancePolicyTests
 
         public Stream OpenRead(string path) => _inner.OpenRead(path);
 
-        public Stream OpenWrite(string path, bool overwrite = true) =>
-            _shouldThrowOnOpenWrite(path)
-                ? throw new IOException($"Injected write failure for '{path}'.")
-                : _inner.OpenWrite(path, overwrite);
+        public bool WriteFailed { get; private set; }
+
+        public Stream OpenWrite(string path, bool overwrite = true)
+        {
+            if (_shouldThrowOnOpenWrite(path))
+            {
+                WriteFailed = true;
+                throw new IOException($"Injected write failure for '{path}'.");
+            }
+
+            return _inner.OpenWrite(path, overwrite);
+        }
 
         public void DeleteFile(string path) => _inner.DeleteFile(path);
 
