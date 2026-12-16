@@ -39,7 +39,8 @@ def luotsi(*args, negative=False):
     if result.returncode != int(negative) or envelope["ok"] != (not negative):
         error = envelope.get("error") or {}
         step = ((envelope.get("data") or {}).get("failed_step") or {}).get("name")
-        raise RuntimeError(f"{args[0]} exited {result.returncode}, step={step}, category={error.get('category')}")
+        gate = (envelope.get("data") or {}).get("evidence_gate") or {}
+        raise RuntimeError(f"{args[0]} exited {result.returncode}, step={step}, category={error.get('category')}, gate={gate.get('reason')}")
     return envelope
 
 
@@ -72,6 +73,12 @@ def run_trial(number, scenario, negative=False):
                            ["forceStop", "startApp", "tapText", "waitVisible", "captureArtifacts"]),
                 "Unexpected action sequence")
         trial.update(matched=True, passed_actions=passed)
+        policy = dict(target=str(scenario), assertion="verify confirmation", max_age_seconds=600,
+                      timeline_sha256=hashlib.sha256((root / "session-timeline.jsonl").read_bytes()).hexdigest(),
+                      screen_state="proof-screen-state.json", expected_text="IMPOSSIBLE" if negative else "CONFIRMED")
+        if not negative:
+            policy["screen_sha256"] = hashlib.sha256((root / policy["screen_state"]).read_bytes()).hexdigest()
+        (root.parent / (root.name + ".policy.json")).write_text(json.dumps(policy))
         return root
     finally:
         trial["seconds"] = round(time.monotonic() - start, 2)
@@ -85,6 +92,11 @@ def check_offline(root, negative):
     data = luotsi(*packet, "--check")["data"]
     require(data["status"] == "valid" and data["execution_evidence"] == "observed"
             and data["failure_count"] == int(negative), "Unexpected packet verdict")
+    strict = luotsi(*packet, "--check", "--strict", root.parent / (root.name + ".policy.json"), negative=negative)
+    gate = strict["data"]["evidence_gate"]
+    require(gate["verdict"] == ("failed" if negative else "passed"),
+            f"Strict check rejected the expected outcome: {gate['reason']}")
+    report.setdefault("strict_verdicts", []).append(gate["verdict"])
     if negative:
         failure = data["primary_failure"]
         require(failure["step"] == "verify confirmation" and failure["action"] == "waitVisible",

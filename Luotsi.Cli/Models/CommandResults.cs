@@ -536,7 +536,17 @@ public sealed record RunSummaryCheckResult(
     IReadOnlyList<ReplayOpenCommandHintResult> Commands,
     string? RunSummaryMarkdownPath,
     string ExecutionEvidence = "inconclusive",
-    string ExecutionEvidenceReason = "No execution demonstrated.");
+    string ExecutionEvidenceReason = "No execution demonstrated.")
+{
+    public ReplayGateResult? EvidenceGate { get; init; }
+}
+
+public sealed record ReplayGateResult(
+    string Verdict, string Structure, string Execution, string Assertion, string Timeline, string ScreenState,
+    string TimelineIntegrity = "unavailable", string ScreenIntegrity = "unavailable",
+    string Target = "unavailable", string Freshness = "unavailable",
+    string RequiredEvidence = "unavailable", string AssertionOutcome = "unavailable",
+    string Reason = "Insufficient evidence.");
 
 public sealed record ReplayScenarioDraftResult(
     string Schema,

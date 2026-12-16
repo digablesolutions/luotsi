@@ -163,7 +163,7 @@ View screenshots and operator-triggered recordings are written to the artifact r
 
 Artifact command quick guide:
 
-- A valid `replay packet --check` can still have `data.execution_evidence` set to `inconclusive`. Read `data.execution_evidence_reason` for context. Require `observed` and the original run result in CI. A failed step also demonstrates execution.
+- Use `replay packet --check --strict policy.json` for the [strict UI evidence check](schemas/luotsi-run-summary-v1.md#strict-ui-evidence-check). It checks the named visibility assertion, run age, scenario path, file digests and captured text offline. A valid `replay packet --check` can still have `data.execution_evidence` set to `inconclusive`. Read `data.execution_evidence_reason` for context. Require `observed` and the original run result in CI. A failed step also demonstrates execution.
 
 - After restoring a package to a different directory, run `luotsi replay packet --artifacts <restored-root>` before `luotsi replay packet --artifacts <restored-root> --check`. This regenerates local navigation metadata; retain the original ZIP and its independently supplied expected SHA-256 as the source evidence. Intake/unpack recommendations include this preparation step; they do not execute it automatically.
 - Packet checking rejects missing and zero-byte referenced evidence files, but does not parse every evidence payload or authenticate extracted contents. Non-empty does not mean complete or valid. Use `artifacts verify --sha256 <expected-digest>` on the original ZIP for byte-integrity verification; a packet with no evidence sessions can still be structurally valid.

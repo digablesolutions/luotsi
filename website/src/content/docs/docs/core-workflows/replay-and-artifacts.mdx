@@ -27,6 +27,10 @@ Omit `--human` for JSON. Read `artifacts.artifact_root` and `data.index_html_pat
 - `session-timeline.jsonl` and `session-replay.json`
 - Report outputs such as JSON, JSONL, JUnit, or replay summaries
 
+## Require a UI assertion in CI
+
+In development builds after v0.2.0-rc.1, use `luotsi replay packet --artifacts "<artifact-root>" --check --strict policy.json` for one scenario with a named `waitVisible` step and a later `captureArtifacts` step. Keep the [policy and hashes](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-run-summary-v1.md#strict-ui-evidence-check) from the trusted runner. Inspect `data.evidence_gate.verdict` and the exit code. A witnessed timeout fails, while missing proof, stale evidence and transport errors are inconclusive. Older recordings remain usable with the ordinary structural check.
+
 ## Core replay commands
 
 ```bash

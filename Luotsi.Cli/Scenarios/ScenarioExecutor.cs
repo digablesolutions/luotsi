@@ -276,7 +276,7 @@ public sealed class ScenarioExecutor
                 context.ExecutedStepMs += durationMs;
                 context.PreviousStepStartedAt = started;
                 var stepResult = CreateStepResult(step, phase, "passed", durationMs, delayScope.TotalMilliseconds, adbRetryScope, result: result);
-                await EmitStepAsync("scenario_step_passed", context.File, context.ScenarioId, context.Scenario.Name, phase, context.NextStepIndex, step, _timeProvider.GetUtcNow(), "passed", stepResult.DurationMs, metrics: stepResult.Metrics).ConfigureAwait(false);
+                await EmitStepAsync("scenario_step_passed", context.File, context.ScenarioId, context.Scenario.Name, phase, context.NextStepIndex, step, _timeProvider.GetUtcNow(), "passed", stepResult.DurationMs, metrics: stepResult.Metrics, capture: result as CaptureArtifactsResult).ConfigureAwait(false);
 
                 context.Steps.Add(stepResult);
                 context.NextStepIndex++;
@@ -296,7 +296,7 @@ public sealed class ScenarioExecutor
                     adbRetryScope,
                     stepStatus: "continued_on_error",
                     error: error);
-                await EmitStepAsync("scenario_step_continued_on_error", context.File, context.ScenarioId, context.Scenario.Name, phase, context.NextStepIndex, step, _timeProvider.GetUtcNow(), stepResult.Status, stepResult.DurationMs, error, stepResult.Metrics).ConfigureAwait(false);
+                await EmitStepAsync("scenario_step_continued_on_error", context.File, context.ScenarioId, context.Scenario.Name, phase, context.NextStepIndex, step, _timeProvider.GetUtcNow(), stepResult.Status, stepResult.DurationMs, error, stepResult.Metrics, failure: ex).ConfigureAwait(false);
                 context.Steps.Add(stepResult);
                 context.NextStepIndex++;
             }
@@ -318,7 +318,7 @@ public sealed class ScenarioExecutor
                     adbRetryScope,
                     stepStatus: "failed",
                     error: error);
-                await EmitStepAsync("scenario_step_failed", context.File, context.ScenarioId, context.Scenario.Name, phase, context.NextStepIndex, step, _timeProvider.GetUtcNow(), failedStep.Status, failedStep.DurationMs, error, failedStep.Metrics).ConfigureAwait(false);
+                await EmitStepAsync("scenario_step_failed", context.File, context.ScenarioId, context.Scenario.Name, phase, context.NextStepIndex, step, _timeProvider.GetUtcNow(), failedStep.Status, failedStep.DurationMs, error, failedStep.Metrics, failure: ex).ConfigureAwait(false);
                 var failureArtifacts = await CaptureFailureArtifactsBestEffortAsync(
                     new FailureCaptureRequest("scenario", context.Scenario.Name, context.File, context.NextStepIndex, step.Name ?? step.Action, step.Action),
                     ex).ConfigureAwait(false);
@@ -435,7 +435,9 @@ public sealed class ScenarioExecutor
         string? status = null,
         double? durationMs = null,
         ErrorInfo? error = null,
-        IReadOnlyDictionary<string, double>? metrics = null) =>
+        IReadOnlyDictionary<string, double>? metrics = null,
+        CaptureArtifactsResult? capture = null,
+        Exception? failure = null) =>
         EmitAsync(new ScenarioEvent(
             eventName,
             timestamp,
@@ -450,7 +452,15 @@ public sealed class ScenarioExecutor
             Selector: step.Selector,
             DurationMs: durationMs,
             Metrics: metrics,
-            Error: error));
+            Error: error,
+            ReplayEvidence: step.Action switch
+            {
+                "waitVisible" when step.Text is not null && status is not null => new ScenarioReplayEvidence(
+                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(step.Text))),
+                    VisibilityObservation.IsWitnessedTimeout(failure)),
+                "captureArtifacts" when capture is not null => new ScenarioReplayEvidence(ScreenState: capture.ScreenState),
+                _ => null
+            }));
 
     private Task EmitAsync(ScenarioEvent scenarioEvent) => _eventSink.EmitAsync(scenarioEvent);
 
