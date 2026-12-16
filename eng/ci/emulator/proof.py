@@ -56,8 +56,11 @@ def run_trial(number, scenario, negative=False):
         require("tapText" in passed, "Missing tap in timeline")
         if negative:
             failed = result["data"]["failed_step"]
+            failures = [event for event in events if event["type"] == "scenario_step_failed"]
             require(failed["name"] == "verify confirmation" and failed["action"] == "waitVisible"
-                    and "IMPOSSIBLE" in result["error"]["message"], "Wrong failure in negative control")
+                    and len(failures) == 1 and failures[0]["step"] == failed["name"]
+                    and failures[0]["error"]["type"] == "System.TimeoutException"
+                    and "IMPOSSIBLE" in failures[0]["error"]["message"], "Wrong failure in negative control")
         else:
             require(result["data"]["status"] == "passed" and "waitVisible" in passed, "Missing assertion")
             state = json.loads((root / "proof-screen-state.json").read_bytes())
@@ -65,6 +68,9 @@ def run_trial(number, scenario, negative=False):
             image = (root / "proof-screenshot.png").read_bytes()
             require(image.startswith(b"\x89PNG\r\n\x1a\n") and len(image) > 100, "Missing PNG")
             trial.update(screen_text="CONFIRMED", screenshot_sha256=hashlib.sha256(image).hexdigest())
+        require(passed == (["forceStop", "startApp", "tapText"] if negative else
+                           ["forceStop", "startApp", "tapText", "waitVisible", "captureArtifacts"]),
+                "Unexpected action sequence")
         trial.update(matched=True, passed_actions=passed)
         return root
     finally:
@@ -170,4 +176,11 @@ if __name__ == "__main__":
     finally:
         signal.alarm(0)
         checkpoint()
-        print(f"Emulator proof phase: {report['phase']}, {report['seconds']} seconds")
+        trials = [trial for trial in report["trials"] if not trial["expected_failure"]]
+        matched = sum(trial["matched"] for trial in trials)
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            print("## Android emulator proof", file=summary)
+            print(f"Phase **{report['phase']}** in {report['seconds']} seconds.", file=summary)
+            print(f"Passed {matched} of {len(trials)} attempted app launches on one boot (10 planned).", file=summary)
+            if report["phase"] == "passed":
+                print("Offline replay confirmed all ten runs and the deliberate waitVisible failure.", file=summary)
