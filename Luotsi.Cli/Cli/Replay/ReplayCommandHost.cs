@@ -303,6 +303,7 @@ internal sealed class ReplayCommandHost(ReplayCommandHostDependencies dependenci
             ValidateMarkdownCommands(commands, runSummaryMarkdown, artifacts.Root);
             ValidateMarkdownPacketIdentity(generatedAt, packetStatus, verdict, sessionCount, failureCount, runSummaryMarkdown, artifacts.Root);
 
+            var execution = CheckExecutionEvidence(artifacts.Root, sessionCount, failureCount);
             return new RunSummaryCheckResult(
                 ResultSchemas.RunSummaryCheck,
                 started,
@@ -319,7 +320,41 @@ internal sealed class ReplayCommandHost(ReplayCommandHostDependencies dependenci
                 triageChecklist,
                 primaryFailure,
                 commands,
-                runSummaryMarkdownPath);
+                runSummaryMarkdownPath,
+                execution.State,
+                execution.Reason);
+        }
+    }
+
+    private (string State, string Reason) CheckExecutionEvidence(string root, int sessions, int failures)
+    {
+        if (sessions <= 0)
+        {
+            return ("inconclusive", "No execution demonstrated. The packet has no replay sessions.");
+        }
+
+        try
+        {
+            var reader = new SessionReplaySummaryReader(root, _dependencies.FileSystem);
+            var summaries = _dependencies.FileSystem.GetFiles(root, SessionReplayArtifacts.MetadataFileName, SearchOption.AllDirectories)
+                .Select(file => reader.TryRead(Path.GetRelativePath(root, file), requireSiblingTimeline: true))
+                .ToArray();
+            if (summaries.Length != sessions || summaries.Any(static s => s is null) ||
+                summaries.Count(static s => s!.HasFailureSignals) != failures)
+            {
+                return ("inconclusive", "Replay session or failure counts could not be matched to the packet.");
+            }
+
+            if (summaries.Any(static s => !s!.HasExecutionEvidence))
+            {
+                return ("inconclusive", "At least one session has no recorded execution event.");
+            }
+
+            return ("observed", "Each session recorded an execution event. Check the run result separately.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            return ("inconclusive", "Could not read the replay events.");
         }
     }
 

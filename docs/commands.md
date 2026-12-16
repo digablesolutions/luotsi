@@ -23,7 +23,7 @@ luotsi update [--version <tag>] [--channel stable|prerelease] [--dry-run] [--det
   - `luotsi artifacts info <artifact-root-or-run-id-or-package.zip>` or `luotsi artifacts info --last [--artifacts <directory>]` summarizes one bundle without opening or changing it.
 - Package and redaction:
   - `artifacts pack` writes `luotsi-artifact-package.json` into the zip (schema/version, run id, created timestamp, category counts, recommended unpack-time commands, and packed file paths).
-  - Packages are exact copies by default. `--redact lab-safe` opt-in redacts obvious secrets from text-like entries, leaves source artifacts and binary media unchanged, and records redaction counts in the manifest.
+  - Packages are exact copies by default. `--redact lab-safe` opt-in redacts obvious secrets from text-like entries, leaves source artifacts and binary media unchanged, and records redaction counts in the manifest. Check `data.manifest.redaction.unreviewed_media_count` and `other_uninspected_count` before sharing. Older manifests can have unknown coverage. `--require-lab-safe` checks the declared mode only. Review screenshots, recordings and other copied files yourself.
 - Validation and safety gates:
   - `luotsi artifacts verify <package.zip> [--require-lab-safe]` validates a received package without writing files.
   - `artifacts verify` and `artifacts info <package.zip>` require the manifest, check archive entries against it, report SHA-256 plus lab-safe redaction status, and return checksum-verified unpack plus `replay packet --check` handoff commands without extracting.
@@ -161,6 +161,8 @@ View screenshots and operator-triggered recordings are written to the artifact r
 | `replay search --artifacts <artifact-root> --contains <text> [--limit 50]` | Search replay timelines and text-like artifacts for errors, labels, telemetry, or log lines |
 
 Artifact command quick guide:
+
+- A valid `replay packet --check` can still have `data.execution_evidence` set to `inconclusive`. Read `data.execution_evidence_reason` for context. Require `observed` and the original run result in CI. A failed step also demonstrates execution.
 
 - After restoring a package to a different directory, run `luotsi replay packet --artifacts <restored-root>` before `luotsi replay packet --artifacts <restored-root> --check`. This regenerates local navigation metadata; retain the original ZIP and its independently supplied expected SHA-256 as the source evidence. Intake/unpack recommendations include this preparation step; they do not execute it automatically.
 - Packet checking rejects missing and zero-byte referenced evidence files, but does not parse every evidence payload or authenticate extracted contents. Non-empty does not mean complete or valid. Use `artifacts verify --sha256 <expected-digest>` on the original ZIP for byte-integrity verification; a packet with no evidence sessions can still be structurally valid.

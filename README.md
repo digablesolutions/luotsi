@@ -13,7 +13,11 @@
 
 Luotsi is a host-driven Android device automation and replay CLI for AI agents and CI. It talks to real Android devices over ADB, returns structured JSON/JSONL contracts, and preserves replayable evidence so a run can be inspected after the device is gone.
 
-Use Luotsi when you need real-device state, lab-coordinated execution, and artifact-backed triage instead of a browser mock, ad hoc adb script, or heavyweight device-farm control plane.
+### What survives a failed Android command?
+
+On an Android 6 phone, `luotsi screen-state` failed to read the UI hierarchy. The [command log](docs/assets/tutorials/buggy-controller-live-demo/outputs/screen-state-failure-envelope.json) records an empty or invalid XML dump. The [screenshot](docs/assets/tutorials/buggy-controller-live-demo/screen-state-fallback.png) still shows the Commands tab and its controls.
+
+[Inspect the failed command and captured screen](https://digablesolutions.github.io/luotsi/docs/tutorials/buggy-controller-live-demo/#when-screen-state-failed) without connecting a phone or installing Luotsi.
 
 Public docs: [digablesolutions.github.io/luotsi](https://digablesolutions.github.io/luotsi/)
 
