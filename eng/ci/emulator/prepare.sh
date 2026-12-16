@@ -9,6 +9,8 @@ jar="$sdk/platforms/android-35/android.jar"
 image='system-images;android-35;default;x86_64'
 fixture=$(realpath eng/ci/emulator)
 cd "${RUNNER_TEMP:?}"
+sudo apt-get update -qq
+sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libx11-xcb1 libxcb-cursor0 libgl1 libxkbcommon-x11-0
 sdkmanager 'platforms;android-35' 'build-tools;35.0.0' "$image" >/dev/null
 grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*2$' "$sdk/system-images/android-35/default/x86_64/source.properties"
 echo no | avdmanager create avd --name proof --package "$image" --force >/dev/null
@@ -17,6 +19,7 @@ echo "a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26  emulator
 unzip -q emulator.zip
 sudo chown "$(id -u)" /dev/kvm
 ./emulator/emulator -accel-check
+./emulator/emulator -version
 
 # A test-only APK, with a fresh disposable signing key and no permissions.
 javac -source 8 -target 8 -bootclasspath "$jar" -d . "$fixture/ProofActivity.java"

@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import time
 
@@ -12,6 +13,15 @@ serial = "emulator-5554"
 adb = ["adb", "-s", serial]
 fixture = Path(__file__).with_name("confirm.json").resolve()
 report = {"api": 35, "image_revision": 2, "trials": [], "phase": "infrastructure"}
+
+
+def checkpoint():
+    report["seconds"] = round(time.monotonic() - started, 2)
+    Path("emulator-proof.json").write_text(json.dumps(report, indent=2))
+
+
+def timed_out(signum, frame):
+    raise TimeoutError("Emulator proof exceeded its total time budget")
 
 
 def require(condition, reason):
@@ -59,6 +69,7 @@ def run_trial(number, scenario, negative=False):
         return root
     finally:
         trial["seconds"] = round(time.monotonic() - start, 2)
+        checkpoint()
         print(trial, flush=True)
 
 
@@ -81,13 +92,16 @@ def main():
     require(report["cli"].endswith("+" + os.environ["GITHUB_SHA"]), "Unexpected source revision")
     negative = work / "wrong.json"
     scenario = json.loads(fixture.read_text())
-    scenario["steps"][3].update(text="IMPOSSIBLE", timeoutSec=2)
+    assertion = next(step for step in scenario["steps"] if step["name"] == "verify confirmation")
+    assertion.update(text="IMPOSSIBLE", timeoutSec=2)
     negative.write_text(json.dumps(scenario))
     for path in (fixture, negative):
         luotsi("scenario-validate", "--file", path)
 
     emulator = work / "emulator/emulator"
-    report["emulator"] = command(emulator, "-version").splitlines()[0]
+    report["emulator"] = next(line.split("=", 1)[1].strip() for line in
+                              (emulator.parent / "source.properties").read_text().splitlines()
+                              if line.startswith("Pkg.Revision"))
     command("adb", "start-server")
     require(serial not in command("adb", "devices"), "Emulator port occupied")
     start = time.monotonic()
@@ -98,7 +112,11 @@ def main():
     roots = []
     try:
         while time.monotonic() - start < 180:
-            require(process.poll() is None, "Emulator exited during boot")
+            if process.poll() is not None:
+                for line in (work / "emulator.log").read_text(errors="replace").splitlines()[-25:]:
+                    if any(word in line.lower() for word in ("error", "fatal", "panic", "unknown option")):
+                        print(line[:200])
+                raise RuntimeError(f"Emulator exited during boot ({process.returncode})")
             try:
                 boot = subprocess.run([*adb, "shell", "getprop", "sys.boot_completed"], capture_output=True, timeout=10)
             except subprocess.TimeoutExpired:
@@ -112,7 +130,9 @@ def main():
         command(*adb, "shell", "wm", "dismiss-keyguard")
         command(*adb, "install", work / "proof.apk")
         ready = luotsi("preflight", "--device", serial)["data"]
-        require(ready["serial"] == command(*adb, "shell", "getprop", "ro.serialno") and str(ready["sdk"]) == "35", "Preflight mismatch")
+        hardware_id = command(*adb, "shell", "getprop", "ro.serialno")
+        require(hardware_id and ready["serial"] == hardware_id and str(ready["sdk"]) == "35",
+                "Preflight mismatch")
         report["phase"] = "scenario"
         for number in range(1, 11):
             roots.append((run_trial(number, fixture), False))
@@ -140,9 +160,14 @@ def main():
 
 if __name__ == "__main__":
     started = time.monotonic()
+    signal.signal(signal.SIGALRM, timed_out)
+    signal.alarm(540)
     try:
         main()
+    except Exception as error:
+        report["failure"] = type(error).__name__
+        raise
     finally:
-        report["seconds"] = round(time.monotonic() - started, 2)
-        Path("emulator-proof.json").write_text(json.dumps(report, indent=2))
+        signal.alarm(0)
+        checkpoint()
         print(f"Emulator proof phase: {report['phase']}, {report['seconds']} seconds")
