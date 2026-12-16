@@ -126,3 +126,15 @@ When changing jobs, update both `ci-result.needs` and the expected keys in its s
 1. Confirm the exact check name on an [ordinary PR](https://github.com/digablesolutions/luotsi/pull/292) and a [Dependabot PR](https://github.com/digablesolutions/luotsi/actions/runs/49540024599/job/152530521031). In [the first attempt on #291](https://github.com/digablesolutions/luotsi/actions/runs/49745763981/attempts/1), [Windows passed](https://github.com/digablesolutions/luotsi/actions/runs/49745763981/job/153244995729), [Linux packaging failed](https://github.com/digablesolutions/luotsi/actions/runs/49745763981/job/153246397477) and [the aggregate failed](https://github.com/digablesolutions/luotsi/actions/runs/49745763981/job/153247334214).
 2. Before rollout, record the current protection with `gh api repos/digablesolutions/luotsi/branches/main/protection` and check for additional rules with `gh api repos/digablesolutions/luotsi/rules/branches/main`. If rulesets apply, also record their bypass settings. In the branch protection editor, a maintainer adds only `CI result` from GitHub Actions to the required checks. Keep strict updates, existing checks, reviews and bypass settings unchanged.
 3. Repeat both queries and compare with the baseline. Verify an ordinary PR reports the required aggregate. If GitHub cannot report the context, roll back only the new entry, verify the baseline again and repair the trigger before retrying.
+
+## Installer verification
+
+The native archive jobs in CI and Release run both installer implementations on their target hosts. To reproduce a job with Python 3.13 or newer, run the following from the matching checkout on the target OS. For a versioned archive, keep its published `.sha256` file beside it.
+
+```sh
+python3 eng/ci/smoke-archive.py candidate/luotsi-cli-linux-x64.tar.gz linux-x64 "$(git rev-parse HEAD)" --install
+```
+
+The check downloads the pinned v0.1.0 archive, verifies its digest and serves local release metadata and bytes to the installer. It runs a clean install with extras skipped and an upgrade with default extras. It invokes the installed shim, compares CLI and helper hashes, checks FFmpeg files where supported, and runs an offline replay. Both a partial transfer and a checksum mismatch must leave the previous version usable. Temporary homes and test files are discarded. The `native-smoke-<rid>` artifacts retain the results without raw installer logs or home paths.
+
+Before promoting a prerelease, repeat the check on all four hosts with the downloaded prerelease archives and checksum sidecars. Record the run links and any unavailable hosts in the release notes. The local transport exercises the candidate before publication. It cannot verify the public release URLs or shell profile updates.

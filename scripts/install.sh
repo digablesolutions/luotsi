@@ -159,6 +159,13 @@ install_view_extras() {
             ;;
     esac
 
+    if [ -s "$ffmpeg_bin/libavcodec.so.63" ] && [ -s "$ffmpeg_bin/libavutil.so.61" ] && [ -s "$ffmpeg_bin/libswscale.so.10" ]; then
+        VIEW_EXTRAS="installed"
+        FFMPEG_STAGED=true
+        FFMPEG_DETAIL="Using bundled FFmpeg native libraries."
+        return 0
+    fi
+
     require_command tar
     printf 'Installing view extras...\n'
     extras_root="$temp_root/view-extras"
@@ -498,8 +505,18 @@ checksum_path="$temp_root/SHA256SUMS"
 extract_dir="$temp_root/payload"
 payload_dir="$temp_root/current"
 install_committed=0
+swap_started=0
+had_current=0
 
 restore_previous() {
+    if [ "$swap_started" -eq 0 ]; then
+        return
+    fi
+
+    if [ "$had_current" -eq 1 ] && [ ! -e "$PREVIOUS_DIR" ]; then
+        return
+    fi
+
     if [ "$install_committed" -ne 0 ]; then
         return
     fi
@@ -517,7 +534,9 @@ cleanup() {
     restore_previous
     rm -rf "$temp_root"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 mkdir -p "$RESOLVED_INSTALL_ROOT" "$BIN_DIR" "$extract_dir"
 
@@ -552,13 +571,14 @@ if [ -e "$PREVIOUS_DIR" ]; then
 fi
 
 if [ -e "$CURRENT_DIR" ]; then
+    had_current=1
+fi
+swap_started=1
+if [ "$had_current" -eq 1 ]; then
     mv "$CURRENT_DIR" "$PREVIOUS_DIR"
 fi
 
 if ! mv "$payload_dir" "$CURRENT_DIR"; then
-    if [ ! -e "$CURRENT_DIR" ] && [ -e "$PREVIOUS_DIR" ]; then
-        mv "$PREVIOUS_DIR" "$CURRENT_DIR"
-    fi
     printf 'Failed to install Luotsi into %s\n' "$CURRENT_DIR" >&2
     exit 1
 fi
