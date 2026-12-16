@@ -457,7 +457,13 @@ internal sealed record ScenarioEvent(
     [property: JsonPropertyName("error")] object? Error = null,
     [property: JsonPropertyName("governance")] ScenarioGovernanceVerdict? Governance = null,
     [property: JsonPropertyName("device_health")] ScenarioDeviceHealthSnapshot? DeviceHealth = null,
-    [property: JsonPropertyName("ci_policy")] ScenarioCiPolicyResult? CiPolicy = null);
+    [property: JsonPropertyName("ci_policy")] ScenarioCiPolicyResult? CiPolicy = null,
+    [property: JsonIgnore] ScenarioReplayEvidence? ReplayEvidence = null);
+
+internal sealed record ScenarioReplayEvidence(
+    [property: JsonPropertyName("expected_text_sha256")] string? ExpectedTextSha256 = null,
+    [property: JsonPropertyName("visibility_timeout")] bool? VisibilityTimeout = null,
+    [property: JsonPropertyName("screen_state")] string? ScreenState = null);
 
 internal sealed record ScenarioReplayTimelineEvent(
     [property: JsonPropertyName("type")] string Type,
@@ -488,7 +494,8 @@ internal sealed record ScenarioReplayTimelineEvent(
     [property: JsonPropertyName("error")] object? Error = null,
     [property: JsonPropertyName("governance")] ScenarioGovernanceVerdict? Governance = null,
     [property: JsonPropertyName("device_health")] ScenarioDeviceHealthSnapshot? DeviceHealth = null,
-    [property: JsonPropertyName("ci_policy")] ScenarioCiPolicyResult? CiPolicy = null)
+    [property: JsonPropertyName("ci_policy")] ScenarioCiPolicyResult? CiPolicy = null,
+    [property: JsonPropertyName("evidence")] ScenarioReplayEvidence? Evidence = null)
 {
     public static ScenarioReplayTimelineEvent FromScenarioEvent(ScenarioEvent scenarioEvent)
     {
@@ -523,6 +530,7 @@ internal sealed record ScenarioReplayTimelineEvent(
             scenarioEvent.Error,
             scenarioEvent.Governance,
             scenarioEvent.DeviceHealth,
-            scenarioEvent.CiPolicy);
+            scenarioEvent.CiPolicy,
+            scenarioEvent.ReplayEvidence);
     }
 }

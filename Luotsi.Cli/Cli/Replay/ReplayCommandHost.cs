@@ -22,6 +22,28 @@ internal sealed class ReplayCommandHost(ReplayCommandHostDependencies dependenci
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(artifacts);
 
+        if (options.Get("strict") is { } policy)
+        {
+            if (!IsPacketCommand(options) || !options.HasFlag("check") || options.Arguments.Count != 1 || policy == "true")
+            {
+                throw new UsageException("Use replay packet --check --strict <policy.json> --artifacts <root>.");
+            }
+
+            var mode = AppCommandConsoleOutputModeResolver.Resolve(options);
+            var packet = await CheckPacketAsync(started, artifacts).ConfigureAwait(false);
+            var gate = await new ReplayEvidenceGate(_dependencies.FileSystem).EvaluateAsync(policy, packet).ConfigureAwait(false);
+            var resultWithGate = packet with { EvidenceGate = gate };
+            if (gate.Verdict == "passed")
+            {
+                _dependencies.EnvelopeWriter.WriteSuccess("replay", started, resultWithGate, artifacts.ToData(), mode);
+                return 0;
+            }
+
+            _dependencies.EnvelopeWriter.WriteFailure("replay", started, resultWithGate, artifacts.ToData(),
+                new InvalidOperationException(gate.Reason), "evidence_" + gate.Verdict, mode);
+            return gate.Verdict == "failed" ? 1 : 3;
+        }
+
         if (ReplayDemo.Matches(options))
         {
             var mode = AppCommandConsoleOutputModeResolver.Resolve(options);

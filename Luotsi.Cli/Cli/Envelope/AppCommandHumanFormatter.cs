@@ -461,6 +461,13 @@ internal sealed class AppCommandHumanFormatter(IConsoleIo console)
         var lines = new List<string>();
         AddScalar(lines, value, "status");
         AddScalar(lines, value, "packet_status");
+        if (value.TryGetProperty("evidence_gate", out var gate))
+        {
+            foreach (var field in gate.EnumerateObject())
+            {
+                AddScalar(lines, gate, field.Name);
+            }
+        }
         AddScalar(lines, value, "execution_evidence");
         AddScalar(lines, value, "execution_evidence_reason");
         AddTriageSummary(lines, value);

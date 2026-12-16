@@ -392,3 +392,37 @@ belongs in the broader command list. Consumers should still prefer
 - If `runSummaryJsonPath` or `runSummaryMarkdownPath` is `null`, the packet was returned in-memory by a command path that did not persist both files. Run `luotsi replay packet --artifacts <artifact-root>` to write them.
 - A successful `luotsi-run-summary-check.v1` result repeats `recommended_next_action`, `recommended_next_action_command`, `failure_snapshot`, `evidence_files`, `triage_checklist`, `primary_failure`, and `commands` from the packet so consumers can continue from the check envelope without reopening `run-summary.json`.
 - `replay packet --check` is the contract gate for an existing packet. It must exit non-zero for missing JSON, invalid JSON, unsupported schema, stale `artifactRoot`, missing or invalid `generatedAt`, missing index entry points, missing `triageChecklist`, missing `commands`, missing `evidenceFiles`, a first checklist item that does not point at `recommendedNextAction.command`, missing `recommendedNextAction.command`, a primary failure without `failureSnapshot`, a `failureSnapshot` that does not match `primaryFailure`, a primary failure without `primaryFailure.sourceCommand`, a primary failure whose `primaryFailure.timelinePath` or `primaryFailure.failureCapsulePath` points at a missing evidence file or is omitted from `evidenceFiles`, a checklist that omits `primaryFailure.sourceCommand`, missing `entryPoints.runSummaryJsonPath`, missing `entryPoints.runSummaryMarkdownPath`, a missing Markdown companion, Markdown without packet identity values for generated timestamp, artifact root, status, verdict, session count, or failure count, Markdown without the at-a-glance summary, Markdown whose at-a-glance summary omits the recommended command or primary failure evidence command, Markdown without the failure snapshot, Markdown without the evidence files section or any structured evidence file value, Markdown without the packet validation gate command, Markdown without the copy-paste triage command block, a copy-paste block that omits the packet validation gate command, a copy-paste block that omits any non-null checklist command, Markdown without the 60-second triage checklist, a Markdown checklist that omits structured checklist actions or rationales, Markdown without the commands section or any structured command value, Markdown without the first action explanation or any recommended action value in that section, Markdown without the primary failure detail section or required primary failure detail values, Markdown that omits the JSON packet's recommended command, or Markdown that omits `primaryFailure.sourceCommand`.
+
+## Strict UI evidence check
+
+Development builds after v0.2.0-rc.1 support an optional gate for one scenario file with one named `waitVisible` result. The ordinary `--check` remains a structural check. To require a UI observation in CI, save a policy outside the evidence directory at capture time. Pin the expected scenario path, step name and text from the test definition. Compute the hashes from the original trusted run before transferring it. Keep the policy in trusted storage. Recomputing the hashes from an untrusted download defeats the integrity check.
+
+```bash
+set -euo pipefail
+# Immediately after the runner returns, with ROOT set to its artifact_root.
+jq -n --arg target "$SCENARIO" \
+  --arg timeline "$(sha256sum "$ROOT/session-timeline.jsonl" | cut -d' ' -f1)" \
+  --arg screen "$(sha256sum "$ROOT/proof-screen-state.json" | cut -d' ' -f1)" \
+  '{target:$target, assertion:"verify confirmation", expected_text:"CONFIRMED",
+    max_age_seconds:600, timeline_sha256:$timeline,
+    screen_state:"proof-screen-state.json", screen_sha256:$screen}' > policy.json
+
+# After disconnect, regenerate the packet if the root moved.
+luotsi replay packet --artifacts "$ROOT"
+luotsi replay packet --artifacts "$ROOT" --check --strict policy.json
+```
+
+The target is the exact scenario path recorded by `run --file`. It does not identify a phone or app build. The screen-state file must be a root-level name ending in `-screen-state.json` with ASCII letters, digits, periods, underscores or hyphens. The check compares a complete element's text exactly. It does not inspect screenshots. Only the timeline and requested screen state have digest coverage. Preserve the original runner outcome separately.
+
+New scenario replay timelines include an `evidence` object on visibility results and capture steps. The visibility result records a SHA-256 of the UTF-8 expected text and whether the visibility wait timed out after reading a screen. Treat hashes of predictable text as sensitive. The check matches this digest against the policy, then requires a later successful `captureArtifacts` event naming the requested file. Transport timeouts and older timelines without these fields are inconclusive. Keep the original timeline if redaction changes its bytes.
+
+Read `data.evidence_gate` for `structure`, `execution`, `timeline_integrity`, `screen_integrity`, `target`, `freshness`, `assertion_outcome`, `required_evidence`, `verdict` and `reason`. The gate names the step and files. Unperformed checks are marked unavailable. The top-level packet status still describes structure.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | A fresh, clean run passed the requested step and the independently hashed capture confirms the text. |
+| 1 | The matched assertion timed out. A failed run may omit `screen_sha256` when it never reached capture. A missing capture cannot turn a witnessed failure into a pass. |
+| 2 | Usage, policy or structural validation error. Read the error envelope. |
+| 3 | Inconclusive. Examples include missing or ambiguous assertions, mismatched targets or hashes, stale or incomplete runs and unreadable captures. |
+
+Only a passing gate returns `ok: true`. The check runs offline. It cannot authenticate the original runner or certify a fix across devices.

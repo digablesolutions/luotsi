@@ -23,6 +23,7 @@ internal sealed class AndroidUiInteractionService(
         var expectedText = RequireNonBlank(text, "waitVisible requires non-empty text.");
         var validatedTimeoutSec = RequirePositive(timeoutSec, "waitVisible requires timeoutSec greater than zero.");
         var deadline = _timeProvider.GetUtcNow().AddSeconds(validatedTimeoutSec);
+        var observed = false;
         ScreenElement? last = null;
         var attempt = 0;
         while (_timeProvider.GetUtcNow() < deadline)
@@ -41,6 +42,7 @@ internal sealed class AndroidUiInteractionService(
                 continue;
             }
 
+            observed = true;
             last = capture.State.Elements
                 .Select(element => new { Element = element, Score = element.GetMatchScore(expectedText) })
                 .Where(candidate => candidate.Score > 0)
@@ -56,7 +58,7 @@ internal sealed class AndroidUiInteractionService(
             await _delay.DelayAsync(AndroidRuntimeDefaults.UiPollDelayMs).ConfigureAwait(false);
         }
 
-        throw new TimeoutException($"Timed out after {validatedTimeoutSec}s waiting for visible text '{expectedText}'. Last seen: {last?.StableId ?? "none"}");
+        throw VisibilityObservation.TimedOut($"Timed out after {validatedTimeoutSec}s waiting for visible text '{expectedText}'. Last seen: {last?.StableId ?? "none"}", observed);
     }
 
     public async Task<TapResult> TapTextAsync(string text, int timeoutSec)

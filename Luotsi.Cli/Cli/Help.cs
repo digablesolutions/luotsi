@@ -442,7 +442,7 @@ Usage:
   luotsi replay demo [--artifacts <parent-directory>] [--human]
   luotsi replay open --artifacts <artifact-root> [--dry-run] [--write-json] [--write-markdown]
   luotsi replay open --last [--artifacts <directory>] [--dry-run] [--write-json] [--write-markdown]
-  luotsi replay packet --artifacts <artifact-root> [--check]
+  luotsi replay packet --artifacts <artifact-root> [--check [--strict <policy.json>]]
   luotsi replay packet --last [--artifacts <directory>] [--check]
   luotsi replay summarize --artifacts <artifact-root> [--format json|jsonl]
   luotsi replay capsule --artifacts <artifact-root> [--write-readme] [--write-json]
@@ -461,6 +461,12 @@ Examples:
   luotsi replay open --artifacts artifacts/20260518-100000-view --write-json --write-markdown
   luotsi replay packet --artifacts artifacts/20260518-100000-run
   luotsi replay packet --artifacts artifacts/20260518-100000-run --check
+
+  luotsi replay packet --artifacts artifacts/20260518-100000-run --check --strict policy.json
+  For one scenario, require a named waitVisible result and captured UI text.
+  Supply target, assertion, max_age_seconds, timeline_sha256, screen_state,
+  screen_sha256 and expected_text. Exit 0 passed, 1 timed out, 2 invalid input,
+  3 inconclusive. Keep the capture-time policy separate from the bundle.
 
   After package restore, regenerate the packet at the new root before --check.
   Regeneration writes local navigation metadata; retain the original ZIP and SHA-256.
