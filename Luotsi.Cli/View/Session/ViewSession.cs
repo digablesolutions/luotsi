@@ -167,7 +167,8 @@ public sealed class ViewSession : IViewSession
         var usesSharedTransport = !string.IsNullOrWhiteSpace(options.JoinShareEndpoint);
         var emittedShareStarted = false;
         TcpViewShareServer? shareServer = null;
-        _replayArtifacts = new SessionReplayArtifacts(_artifacts, "view", sessionId, replayStartedAt);
+        using var replay = new SessionReplayArtifacts(_artifacts, "view", sessionId, replayStartedAt);
+        _replayArtifacts = replay;
         _replayArtifacts.SetTarget(usesSharedTransport ? options.JoinShareEndpoint : activeDeviceSelector);
         _consoleEventWriter = new ViewConsoleEventWriter(_console, options);
 

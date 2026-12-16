@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Luotsi.Cli.Artifacts;
 using Luotsi.Cli.Cli;
+using Luotsi.Cli.Cli.Discovery;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Infrastructure.Processes;
 using Luotsi.Cli.Infrastructure.System;
@@ -899,9 +900,60 @@ public sealed partial class AppTests
                 using var tailText = new StreamReader(tail);
                 Assert.Contains("view_startup_phase", await tailText.ReadToEndAsync(), StringComparison.Ordinal);
 
-                // Readers yes, a second writer no.
-                Assert.Throws<IOException>(() => new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite));
+                // Another Luotsi writer must fail before FileMode.Create truncates the first line.
+                Assert.Throws<IOException>(() => new PhysicalFileSystem().OpenWriteShared(Path.Join(directory.FullName, ".", "session-timeline.jsonl")));
+                if (OperatingSystem.IsWindows())
+                {
+                    Assert.Throws<IOException>(() => new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite));
+                }
+                else
+                {
+                    // Independent Unix writers do not participate in Luotsi's reservation.
+                    using var independent = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                    Assert.True(independent.CanWrite);
+                }
+
+                await writer.WriteLineAsync("""{"type":"view_ended"}""");
+                Assert.Contains("view_ended", await tailText.ReadToEndAsync(), StringComparison.Ordinal);
+                var contents = await fileSystem.ReadAllTextAsync(path);
+                Assert.Equal("{\"type\":\"view_startup_phase\"}\n{\"type\":\"view_ended\"}\n", contents.ReplaceLineEndings("\n"));
             }
+
+            Assert.Throws<IOException>(() => fileSystem.OpenWriteShared(path, overwrite: false));
+            await using var reopened = fileSystem.OpenWriteShared(path);
+            Assert.Equal(0, reopened.Length);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task PhysicalFileSystem_OpenWriteShared_Releases_Cancelled_Replay_Without_Publishing_Metadata()
+    {
+        var directory = Directory.CreateTempSubdirectory("luotsi-cancel-");
+        try
+        {
+            var artifacts = ArtifactSession.AttachExisting(directory.FullName);
+            using var cancellation = new CancellationTokenSource();
+            await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            {
+                using var replay = new DiscoveryReplayRecorder(artifacts, "example", DateTimeOffset.UtcNow);
+                cancellation.Cancel();
+                await Task.Yield();
+                cancellation.Token.ThrowIfCancellationRequested();
+            });
+
+            Assert.False(File.Exists(Path.Join(directory.FullName, "session-replay.json")));
+            var path = Path.Join(directory.FullName, "session-timeline.jsonl");
+            await using (var stream = new PhysicalFileSystem().OpenWriteShared(path))
+            {
+                await stream.WriteAsync(new byte[] { 1 });
+            }
+
+            using var next = new PhysicalFileSystem().OpenWriteShared(path);
+            Assert.Equal(0, next.Length);
         }
         finally
         {
