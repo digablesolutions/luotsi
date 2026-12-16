@@ -162,6 +162,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test aggregate CI gate
+        run: python3 eng/ci/test-ci-result.py
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -464,4 +467,8 @@ jobs:
           JOBS: ${{ toJSON(needs) }}
         run: |
           jq 'map_values(.result)' <<< "$JOBS"
-          jq -e 'all(.[]; .result == "success")' <<< "$JOBS"
+          jq -e '
+            (keys == (["validate", "validate-linux", "website", "android-helper",
+                       "publish", "emulator", "native-archives"] | sort))
+            and all(.[]; .result == "success")
+          ' <<< "$JOBS"
