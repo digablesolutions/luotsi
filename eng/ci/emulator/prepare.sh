@@ -2,6 +2,8 @@
 # Intended for a disposable GitHub-hosted Linux runner with KVM.
 set -euo pipefail
 sdk="${ANDROID_HOME:?}"
+export PATH="$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$PATH"
+echo "$sdk/platform-tools" >> "$GITHUB_PATH"
 tools="$sdk/build-tools/35.0.0"
 jar="$sdk/platforms/android-35/android.jar"
 image='system-images;android-35;default;x86_64'
@@ -11,9 +13,9 @@ sdkmanager 'platforms;android-35' 'build-tools;35.0.0' "$image" >/dev/null
 grep -Eq '^Pkg.Revision[[:space:]]*=[[:space:]]*2$' "$sdk/system-images/android-35/default/x86_64/source.properties"
 echo no | avdmanager create avd --name proof --package "$image" --force >/dev/null
 curl -fsSL --retry 3 https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip -o emulator.zip
-echo "5f7314368fc6c05c937f6991bb4106214dc389e7  emulator.zip" | sha1sum -c -
+echo "a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26  emulator.zip" | sha256sum -c -
 unzip -q emulator.zip
-sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+sudo chown "$(id -u)" /dev/kvm
 ./emulator/emulator -accel-check
 
 # A test-only APK, with a fresh disposable signing key and no permissions.

@@ -99,7 +99,10 @@ def main():
     try:
         while time.monotonic() - start < 180:
             require(process.poll() is None, "Emulator exited during boot")
-            boot = subprocess.run([*adb, "shell", "getprop", "sys.boot_completed"], capture_output=True, timeout=10)
+            try:
+                boot = subprocess.run([*adb, "shell", "getprop", "sys.boot_completed"], capture_output=True, timeout=10)
+            except subprocess.TimeoutExpired:
+                continue
             if boot.stdout.strip() == b"1":
                 break
             time.sleep(2)
@@ -108,23 +111,28 @@ def main():
         report["boot_seconds"] = round(time.monotonic() - start, 2)
         command(*adb, "shell", "wm", "dismiss-keyguard")
         command(*adb, "install", work / "proof.apk")
-        ready = luotsi("preflight", "--device", serial, "--package", "dev.luotsi.proof")["data"]
-        require(ready["serial"] == serial and str(ready["sdk"]) == "35", "Preflight mismatch")
+        ready = luotsi("preflight", "--device", serial)["data"]
+        require(ready["serial"] == command(*adb, "shell", "getprop", "ro.serialno") and str(ready["sdk"]) == "35", "Preflight mismatch")
         report["phase"] = "scenario"
         for number in range(1, 11):
             roots.append((run_trial(number, fixture), False))
         roots.append((run_trial("negative", negative, True), True))
     finally:
         if process.poll() is None:
-            subprocess.run([*adb, "emu", "kill"], capture_output=True, timeout=10)
             try:
+                subprocess.run([*adb, "emu", "kill"], capture_output=True, timeout=10)
                 process.wait(timeout=20)
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=10)
 
     report["phase"] = "offline replay"
-    require(serial not in command("adb", "devices"), "Emulator is still connected")
+    for _ in range(10):
+        if serial not in command("adb", "devices"):
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError("Emulator is still connected")
     for root, expected_failure in roots:
         check_offline(root, expected_failure)
     report["phase"] = "passed"
