@@ -5212,7 +5212,9 @@ public sealed partial class AppTests
     {
         var console = new FakeConsole();
         var fileSystem = new FakeFileSystem();
-        var replayRoot = "/tmp/replay-cluster-root";
+        var replayRoot = Path.Join(Path.GetTempPath(), "replay-cluster-root");
+        var bestRoot = Path.Join(replayRoot, "run-b");
+        var quotedRoot = bestRoot.Contains(' ') ? $"\"{bestRoot}\"" : bestRoot;
         fileSystem.CreateDirectory(replayRoot);
         SeedClusterFailure(fileSystem, replayRoot, "run-a", "run-a-session", "2026-05-18T10:00:00Z", "not visible after 15 seconds");
         SeedClusterFailure(fileSystem, replayRoot, "run-b", "run-b-session", "2026-05-18T11:00:00Z", "not visible after 30 seconds");
@@ -5245,7 +5247,7 @@ public sealed partial class AppTests
         Assert.Equal("same_failure_shape", intelligence.GetProperty("similarity").GetString());
         Assert.True(intelligence.GetProperty("similarity_score").GetDouble() >= 0.9);
         Assert.Contains("selector", intelligence.GetProperty("likely_cause").GetString(), StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("/tmp/replay-cluster-root\\run-b", intelligence.GetProperty("best_replay_artifact_root").GetString());
+        Assert.Equal(bestRoot, intelligence.GetProperty("best_replay_artifact_root").GetString());
         Assert.Contains("replay graph", intelligence.GetProperty("best_graph_command").GetString(), StringComparison.Ordinal);
         Assert.Contains("replay scrub", intelligence.GetProperty("best_scrub_command").GetString(), StringComparison.Ordinal);
         Assert.Contains(intelligence.GetProperty("supporting_signals").EnumerateArray(), signal => signal.GetString() == "instances=2");
@@ -5263,17 +5265,17 @@ public sealed partial class AppTests
         Assert.Contains(hints, hint => hint.GetProperty("kind").GetString() == "same_failure_shape");
         Assert.Contains(hints, hint => hint.GetProperty("kind").GetString() == "likely_repeated_selector_or_screen_state_failure");
         Assert.Equal("write_best_replay_packet", hints[2].GetProperty("kind").GetString());
-        Assert.Equal("luotsi replay packet --artifacts /tmp/replay-cluster-root\\run-b", hints[2].GetProperty("command").GetString());
+        Assert.Equal($"luotsi replay packet --artifacts {quotedRoot}", hints[2].GetProperty("command").GetString());
         Assert.Equal("check_best_replay_packet", hints[3].GetProperty("kind").GetString());
-        Assert.Equal("luotsi replay packet --artifacts /tmp/replay-cluster-root\\run-b --check", hints[3].GetProperty("command").GetString());
+        Assert.Equal($"luotsi replay packet --artifacts {quotedRoot} --check", hints[3].GetProperty("command").GetString());
         Assert.Contains(hints, hint => hint.GetProperty("kind").GetString() == "inspect_best_failure_graph");
         Assert.Contains(hints, hint => hint.GetProperty("kind").GetString() == "scrub_best_failure");
         Assert.Contains(hints, hint =>
             hint.GetProperty("kind").GetString() == "open_best_replay" &&
-            hint.GetProperty("command").GetString() == "luotsi replay open --artifacts /tmp/replay-cluster-root\\run-b");
+            hint.GetProperty("command").GetString() == $"luotsi replay open --artifacts {quotedRoot}");
         Assert.Contains(hints, hint =>
             hint.GetProperty("kind").GetString() == "write_best_replay_capsule" &&
-            hint.GetProperty("command").GetString() == "luotsi replay capsule --artifacts /tmp/replay-cluster-root\\run-b --write-readme --write-json");
+            hint.GetProperty("command").GetString() == $"luotsi replay capsule --artifacts {quotedRoot} --write-readme --write-json");
         Assert.Contains(hints, hint =>
             hint.GetProperty("kind").GetString() == "search_best_failure_text" &&
             hint.GetProperty("command").GetString()!.Contains("not visible after 30 seconds", StringComparison.Ordinal));
@@ -5284,13 +5286,13 @@ public sealed partial class AppTests
         var markdown = await fileSystem.ReadAllTextAsync(Path.Join(replayRoot, "replay-clusters.md"));
         Assert.Contains("## Start Here", markdown, StringComparison.Ordinal);
         Assert.Contains("Top cluster:", markdown, StringComparison.Ordinal);
-        Assert.Contains("Write packet: `luotsi replay packet --artifacts /tmp/replay-cluster-root\\run-b`", markdown, StringComparison.Ordinal);
-        Assert.Contains("Check packet: `luotsi replay packet --artifacts /tmp/replay-cluster-root\\run-b --check`", markdown, StringComparison.Ordinal);
-        AssertContainsBefore(markdown, "Write packet: `luotsi replay packet --artifacts /tmp/replay-cluster-root\\run-b`", "Open front door: `luotsi replay open --artifacts /tmp/replay-cluster-root\\run-b`");
-        AssertContainsBefore(markdown, "Check packet: `luotsi replay packet --artifacts /tmp/replay-cluster-root\\run-b --check`", "Open front door: `luotsi replay open --artifacts /tmp/replay-cluster-root\\run-b`");
-        Assert.Contains("Open front door: `luotsi replay open --artifacts /tmp/replay-cluster-root\\run-b`", markdown, StringComparison.Ordinal);
-        Assert.Contains("Scrub failure: `luotsi replay scrub --artifacts /tmp/replay-cluster-root\\run-b --failures --context 3 --write-markdown`", markdown, StringComparison.Ordinal);
-        Assert.Contains("Inspect graph: `luotsi replay graph --artifacts /tmp/replay-cluster-root\\run-b --failed --write-json --write-markdown`", markdown, StringComparison.Ordinal);
+        Assert.Contains($"Write packet: `luotsi replay packet --artifacts {quotedRoot}`", markdown, StringComparison.Ordinal);
+        Assert.Contains($"Check packet: `luotsi replay packet --artifacts {quotedRoot} --check`", markdown, StringComparison.Ordinal);
+        AssertContainsBefore(markdown, $"Write packet: `luotsi replay packet --artifacts {quotedRoot}`", $"Open front door: `luotsi replay open --artifacts {quotedRoot}`");
+        AssertContainsBefore(markdown, $"Check packet: `luotsi replay packet --artifacts {quotedRoot} --check`", $"Open front door: `luotsi replay open --artifacts {quotedRoot}`");
+        Assert.Contains($"Open front door: `luotsi replay open --artifacts {quotedRoot}`", markdown, StringComparison.Ordinal);
+        Assert.Contains($"Scrub failure: `luotsi replay scrub --artifacts {quotedRoot} --failures --context 3 --write-markdown`", markdown, StringComparison.Ordinal);
+        Assert.Contains($"Inspect graph: `luotsi replay graph --artifacts {quotedRoot} --failed --write-json --write-markdown`", markdown, StringComparison.Ordinal);
         Assert.Contains("### Intelligence", markdown, StringComparison.Ordinal);
         Assert.Contains("Likely cause", markdown, StringComparison.Ordinal);
         Assert.Contains("| Signal | Stability | Values |", markdown, StringComparison.Ordinal);
@@ -9029,7 +9031,7 @@ public sealed partial class AppTests
         {
           "schema": "luotsi-failure-capsule.v1",
           "generatedAt": "{{{startedAt}}}",
-          "path": "{{{runRoot}}}",
+          "path": {{{JsonSerializer.Serialize(runRoot)}}},
           "status": "failed",
           "replayMetadataPath": "session-replay.json",
           "replayTimelinePath": "session-timeline.jsonl",

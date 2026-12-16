@@ -60,7 +60,7 @@ internal sealed class DiscoveryCommandService(IFileSystem fileSystem, TimeProvid
 
         var startedAt = _timeProvider.GetUtcNow();
         var deadline = startedAt.Add(budget);
-        var replay = new DiscoveryReplayRecorder(artifacts, packageName, startedAt);
+        using var replay = new DiscoveryReplayRecorder(artifacts, packageName, startedAt);
         var events = new DiscoveryEventLog(_timeProvider, replay.Record);
         var screens = new DiscoveryScreenRegistry(_planner, policy);
         var transitions = new List<DiscoveryMapTransition>();
@@ -1101,7 +1101,7 @@ internal sealed class DiscoveryEventLog(TimeProvider timeProvider)
     }
 }
 
-internal sealed class DiscoveryReplayRecorder
+internal sealed class DiscoveryReplayRecorder : IDisposable
 {
     private static readonly JsonSerializerOptions ReplayJsonOptions = new()
     {
@@ -1117,6 +1117,8 @@ internal sealed class DiscoveryReplayRecorder
         _replayArtifacts = new SessionReplayArtifacts(artifacts, "discover", $"discover-{startedAt:yyyyMMddHHmmssfff}", startedAt);
         _replayArtifacts.SetTarget(packageName);
     }
+
+    public void Dispose() => _replayArtifacts.Dispose();
 
     public void Record(DiscoveryEvent discoveryEvent)
     {

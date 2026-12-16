@@ -1015,43 +1015,30 @@ public sealed class ViewTransportTests
         Assert.Contains(".mp4", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void DefaultViewRecorderFactory_Creates_FfmpegMuxingRecorder_For_Container_Output()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DefaultViewRecorderFactory_Creates_FfmpegMuxingRecorder_For_Container_Output(bool pointToBin)
     {
         var fileSystem = new FakeFileSystem();
-        var ffmpegPath = Path.GetFullPath(Path.Join("C:\\tools\\ffmpeg\\bin", "ffmpeg.exe"));
+        var home = Path.Join(Path.GetTempPath(), "fixture-ffmpeg");
+        var bin = Path.Join(home, "bin");
+        var executable = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
+        var ffmpegPath = Path.Join(bin, executable);
+        var environment = new FakeEnvironmentVariables(new Dictionary<string, string>
+        {
+            ["LUOTSI_FFMPEG_ROOT"] = pointToBin ? bin : home,
+            ["PATH"] = Path.Join(home, "empty")
+        });
+        var factory = new DefaultViewRecorderFactory(fileSystem, new FakeProcessRunner(), environment);
+        var options = new ViewOptions("device-1", "adb", "h264", "ffmpeg", true, "capture.mp4", 1600, 60, "8M", false, false);
+
+        var missing = Assert.Throws<InvalidOperationException>(() => factory.Create(options));
+        Assert.Contains("requires an ffmpeg executable", missing.Message, StringComparison.Ordinal);
+
         fileSystem.AddFile(ffmpegPath, string.Empty);
-        var factory = new DefaultViewRecorderFactory(
-            fileSystem,
-            new FakeProcessRunner(),
-            new FakeEnvironmentVariables(new Dictionary<string, string>
-            {
-                ["LUOTSI_FFMPEG_ROOT"] = Path.GetDirectoryName(ffmpegPath)!
-            }));
-
-        var recorder = factory.Create(new ViewOptions("device-1", "adb", "h264", "ffmpeg", true, "capture.mp4", 1600, 60, "8M", false, false));
-
-        Assert.IsType<FfmpegMuxingViewRecorder>(recorder);
-    }
-
-    [Fact]
-    public void DefaultViewRecorderFactory_Creates_FfmpegMuxingRecorder_When_FfmpegRoot_Points_To_Ffmpeg_Home()
-    {
-        var fileSystem = new FakeFileSystem();
-        var ffmpegRoot = Path.GetFullPath("C:\\tools\\ffmpeg");
-        var ffmpegPath = Path.Join(ffmpegRoot, "bin", "ffmpeg.exe");
-        fileSystem.AddFile(ffmpegPath, string.Empty);
-        var factory = new DefaultViewRecorderFactory(
-            fileSystem,
-            new FakeProcessRunner(),
-            new FakeEnvironmentVariables(new Dictionary<string, string>
-            {
-                ["LUOTSI_FFMPEG_ROOT"] = ffmpegRoot
-            }));
-
-        var recorder = factory.Create(new ViewOptions("device-1", "adb", "h264", "ffmpeg", true, "capture.mp4", 1600, 60, "8M", false, false));
-
-        Assert.IsType<FfmpegMuxingViewRecorder>(recorder);
+        Assert.Equal(ffmpegPath, new FfmpegExecutableResolver(environment, fileSystem).Resolve());
+        Assert.IsType<FfmpegMuxingViewRecorder>(factory.Create(options));
     }
 
     [Fact]

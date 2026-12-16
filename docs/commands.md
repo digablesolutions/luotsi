@@ -325,6 +325,8 @@ For command examples, see the public [AI agent workflows](https://digablesolutio
 
 ### View mode events
 
+A live `session-timeline.jsonl` supports concurrent readers. Luotsi reserves the same full path for a single live writer before opening it for overwrite. Windows enforces file sharing on independent handles. Unix coordinates Luotsi writers in the same user's local runtime namespace. Other tools, path aliases such as symlinks, separate containers and remote hosts can bypass that reservation. Use a distinct artifact root per live run. Closing a stream releases its reservation, including during cancellation.
+
 `view` is an interactive session. It prints human progress by default, streams raw JSONL events with `-o jsonl`, `--output jsonl`, or `--json`, and always writes those events to `session-timeline.jsonl`. `-o json` is accepted as a JSONL alias because live view is a line-oriented stream. Core lifecycle events include `view_started`, `view_stats`, `view_reconnect_requested`, `view_reconnected`, `view_error`, and `view_ended`, with additional operational events for recording/share/input blocking.
 
 See [view-session.md](view-session.md) for the complete event table and operator controls.

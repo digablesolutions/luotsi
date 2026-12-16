@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Luotsi.Cli.Infrastructure.Contracts;
 
@@ -55,15 +56,73 @@ public sealed class PhysicalFileSystem : IFileSystem
             Options = FileOptions.Asynchronous
         });
 
-    public Stream OpenWriteShared(string path, bool overwrite = true) =>
-        new FileStream(path, new FileStreamOptions
+    public Stream OpenWriteShared(string path, bool overwrite = true)
+    {
+        var options = new FileStreamOptions
         {
             Mode = overwrite ? FileMode.Create : FileMode.CreateNew,
             Access = FileAccess.Write,
             Share = FileShare.Read,
             BufferSize = DefaultBufferSize,
             Options = FileOptions.Asynchronous
-        });
+        };
+        if (OperatingSystem.IsWindows())
+        {
+            return new FileStream(path, options);
+        }
+
+        // Unix FileShare.Read allows a second writer. Reserve the name before
+        // FileMode.Create can truncate the timeline. Only handle lifetime matters,
+        // so disposal after an await can happen on a different thread.
+        var fullPath = Path.GetFullPath(path);
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fullPath)));
+        var scope = new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false };
+        var lease = new Mutex(false, $"luotsi-writer-{key}", scope, out var created);
+        try
+        {
+            if (!created)
+            {
+                throw new IOException($"Another Luotsi writer has '{fullPath}' open.");
+            }
+
+            return new LiveFileStream(fullPath, options, lease);
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    private sealed class LiveFileStream(string path, FileStreamOptions options, Mutex lease) : FileStream(path, options)
+    {
+        protected override void Dispose(bool disposing)
+        {
+            try
+            {
+                base.Dispose(disposing);
+            }
+            finally
+            {
+                if (disposing)
+                {
+                    lease.Dispose();
+                }
+            }
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            try
+            {
+                await base.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                lease.Dispose();
+            }
+        }
+    }
 
     public void DeleteFile(string path)
     {

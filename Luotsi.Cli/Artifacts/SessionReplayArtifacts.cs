@@ -4,7 +4,7 @@ using Luotsi.Cli.Models;
 
 namespace Luotsi.Cli.Artifacts;
 
-internal sealed class SessionReplayArtifacts(ArtifactSession artifacts, string sessionKind, string sessionId, DateTimeOffset startedAt)
+internal sealed class SessionReplayArtifacts(ArtifactSession artifacts, string sessionKind, string sessionId, DateTimeOffset startedAt) : IDisposable
 {
     internal const string TimelineFileName = "session-timeline.jsonl";
     internal const string MetadataFileName = "session-replay.json";
@@ -19,7 +19,7 @@ internal sealed class SessionReplayArtifacts(ArtifactSession artifacts, string s
         AutoFlush = true
     };
     private int _eventCount;
-    private bool _timelineDisposed;
+    private bool _finalized;
     private string? _target;
 
     public void SetTarget(string? target)
@@ -58,28 +58,42 @@ internal sealed class SessionReplayArtifacts(ArtifactSession artifacts, string s
 
         lock (_gate)
         {
-            if (!_timelineDisposed)
-            {
-                _timelineWriter.Dispose();
-                _timelineDisposed = true;
-            }
-
+            ThrowIfPersisted();
+            _finalized = true;
             eventCount = _eventCount;
             eventTypes = _eventTypes.Order(StringComparer.Ordinal).ToArray();
         }
 
-        await _artifacts.WriteJsonAsync(MetadataFileName, new SessionReplayMetadata(
-            ResultSchemas.SessionReplay,
-            _sessionKind,
-            _sessionId,
-            startedAt,
-            endedAt,
-            reason,
-            exitCode,
-            _target,
-            TimelineFileName,
-            eventCount,
-            eventTypes)).ConfigureAwait(false);
+        // Keep the live writer reservation through metadata publication. Readers
+        // can still index the flushed timeline while we own the writer.
+        using (_timelineWriter)
+        {
+            _timelineWriter.Flush();
+            await _artifacts.WriteJsonAsync(MetadataFileName, new SessionReplayMetadata(
+                ResultSchemas.SessionReplay,
+                _sessionKind,
+                _sessionId,
+                startedAt,
+                endedAt,
+                reason,
+                exitCode,
+                _target,
+                TimelineFileName,
+                eventCount,
+                eventTypes)).ConfigureAwait(false);
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            if (!_finalized)
+            {
+                _finalized = true;
+                _timelineWriter.Dispose();
+            }
+        }
     }
 
     private static string? TryGetEventType(string jsonLine)
@@ -103,7 +117,7 @@ internal sealed class SessionReplayArtifacts(ArtifactSession artifacts, string s
 
     private void ThrowIfPersisted()
     {
-        if (_timelineDisposed)
+        if (_finalized)
         {
             throw new InvalidOperationException("Replay timeline recording has already been finalized.");
         }

@@ -24,7 +24,9 @@ public interface IFileSystem
     /// <summary>
     /// Opens <paramref name="path"/> for writing while still letting other processes
     /// read it, for long-lived logs such as a session timeline that operators tail
-    /// while the session runs. Other writers stay excluded.
+    /// while the session runs. Physical writers using this API exclude each
+    /// other for the same full path on the same host and user account. On Unix
+    /// unrelated programs and filesystem aliases can bypass this cooperation.
     /// </summary>
     Stream OpenWriteShared(string path, bool overwrite = true) => OpenWrite(path, overwrite);
     void DeleteFile(string path);

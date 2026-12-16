@@ -109,7 +109,13 @@ internal sealed class ScenarioReplayEventSink(IScenarioEventSink innerSink, Sess
         _replayArtifacts.RecordSerializedEvent(JsonSerializer.Serialize(ScenarioReplayTimelineEvent.FromScenarioEvent(scenarioEvent), JsonOptions));
     }
 
-    public async ValueTask DisposeAsync() => await _innerSink.DisposeAsync().ConfigureAwait(false);
+    public async ValueTask DisposeAsync()
+    {
+        using (_replayArtifacts)
+        {
+            await _innerSink.DisposeAsync().ConfigureAwait(false);
+        }
+    }
 }
 
 internal sealed class ScenarioRunEventCoordinatorFactory(IFileSystem fileSystem, TimeProvider timeProvider, BuildProvenance provenance, IConsoleIo console)
