@@ -118,6 +118,11 @@ jobs:
         run: |
           Add-Content $env:GITHUB_STEP_SUMMARY "## Validation"
           Add-Content $env:GITHUB_STEP_SUMMARY ""
+          Add-Content $env:GITHUB_STEP_SUMMARY "- $env:RUNNER_OS $env:RUNNER_ARCH, SDK $(dotnet --version)"
+          Get-ChildItem artifacts/test-results -Recurse -Filter *.trx -ErrorAction SilentlyContinue | ForEach-Object {
+            $counts = ([xml](Get-Content $_.FullName -Raw)).TestRun.ResultSummary.Counters
+            Add-Content $env:GITHUB_STEP_SUMMARY "- Tests $($counts.total), passed $($counts.passed), failed $($counts.failed)"
+          }
           Add-Content $env:GITHUB_STEP_SUMMARY "- Configuration: ``$env:BUILD_CONFIGURATION``"
           Add-Content $env:GITHUB_STEP_SUMMARY "- Solution: ``$env:SOLUTION``"
           Add-Content $env:GITHUB_STEP_SUMMARY "- Test result files: ``artifacts/test-results``"
@@ -146,6 +151,43 @@ jobs:
           name: msbuild-binlogs
           path: artifacts/binlogs
           if-no-files-found: ignore
+
+  validate-linux:
+    name: Validate Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore and build
+        run: |
+          dotnet --info
+          dotnet restore "$SOLUTION" --locked-mode
+          dotnet build "$SOLUTION" -c "$BUILD_CONFIGURATION" --no-restore --warnaserror
+
+      - name: Run Linux suite
+        shell: bash
+        run: |
+          echo "## $RUNNER_OS $RUNNER_ARCH, SDK $(dotnet --version)" >> "$GITHUB_STEP_SUMMARY"
+          dotnet test "$SOLUTION" -c "$BUILD_CONFIGURATION" --no-build \
+            --logger trx --results-directory artifacts/test-results --blame-hang --blame-hang-timeout 2m | tee tests.log
+          tail -n 1 tests.log >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Linux test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-results-linux
+          path: artifacts/test-results
+          if-no-files-found: warn
 
   website:
     name: Validate website
@@ -233,7 +275,7 @@ jobs:
 
   publish:
     name: Publish ${{ matrix.rid }}
-    runs-on: windows-latest
+    runs-on: ${{ matrix.runner }}
     needs:
       - validate
       - android-helper
@@ -243,15 +285,19 @@ jobs:
       matrix:
         include:
           - rid: win-x64
+            runner: windows-latest
             archive_ext: zip
             stage_ffmpeg: true
           - rid: linux-x64
+            runner: ubuntu-latest
             archive_ext: tar.gz
             stage_ffmpeg: true
           - rid: osx-x64
+            runner: ubuntu-latest
             archive_ext: tar.gz
             stage_ffmpeg: false
           - rid: osx-arm64
+            runner: ubuntu-latest
             archive_ext: tar.gz
             stage_ffmpeg: false
 
@@ -315,6 +361,11 @@ jobs:
         shell: pwsh
         run: artifacts/publish/win-x64/luotsi.exe --help
 
+      - name: Preserve executable mode in Unix archives
+        if: matrix.archive_ext == 'tar.gz'
+        shell: bash
+        run: chmod 755 "artifacts/publish/${{ matrix.rid }}/luotsi"
+
       - name: Package artifact
         shell: pwsh
         run: |
@@ -354,6 +405,13 @@ jobs:
             artifacts/binlogs/publish-${{ matrix.rid }}.binlog
           if-no-files-found: ignore
 
+  native-archives:
+    needs: publish
+    uses: ./.github/workflows/native-archives.yml
+    with:
+      artifact-prefix: luotsi-cli-
+      source-ref: ${{ github.sha }}
+
   ci-result:
     name: CI result
     runs-on: ubuntu-latest
@@ -362,13 +420,14 @@ jobs:
       - website
       - android-helper
       - publish
+      - validate-linux
+      - native-archives
     if: always()
     steps:
       - name: Check required jobs
         shell: bash
+        env:
+          JOBS: ${{ toJSON(needs) }}
         run: |
-          if [[ "${{ needs.validate.result }}" != "success" || "${{ needs.website.result }}" != "success" || "${{ needs.android-helper.result }}" != "success" || "${{ needs.publish.result }}" != "success" ]]; then
-            echo "CI failed: validate=${{ needs.validate.result }}, website=${{ needs.website.result }}, android-helper=${{ needs.android-helper.result }}, publish=${{ needs.publish.result }}"
-            exit 1
-          fi
-          echo "CI passed."
+          jq 'map_values(.result)' <<< "$JOBS"
+          jq -e 'all(.[]; .result == "success")' <<< "$JOBS"
