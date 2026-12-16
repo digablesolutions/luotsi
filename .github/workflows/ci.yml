@@ -189,6 +189,35 @@ jobs:
           path: artifacts/test-results
           if-no-files-found: warn
 
+  emulator:
+    name: Android emulator proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Prepare clean API 35 device and test APK
+        timeout-minutes: 5
+        run: bash eng/ci/emulator/prepare.sh
+      - name: Build candidate CLI
+        run: |
+          dotnet restore "$SOLUTION" --locked-mode
+          dotnet publish "$CLI_PROJECT" -c Release -p:PublishRid=linux-x64 --no-restore -o "$RUNNER_TEMP/candidate"
+      - name: Exercise UI and replay after shutdown
+        timeout-minutes: 10
+        run: python3 eng/ci/emulator/proof.py
+      - name: Upload synthetic results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: emulator-proof
+          path: emulator-proof.json
+          if-no-files-found: warn
+
   website:
     name: Validate website
     runs-on: ubuntu-latest
@@ -421,6 +450,7 @@ jobs:
       - android-helper
       - publish
       - validate-linux
+      - emulator
       - native-archives
     if: always()
     steps:
