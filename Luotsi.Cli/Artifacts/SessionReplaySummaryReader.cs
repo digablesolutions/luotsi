@@ -16,14 +16,14 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
         ArgumentNullException.ThrowIfNull(files);
 
         return files
-            .Select(TryRead)
+            .Select(path => TryRead(path))
             .Where(static summary => summary is not null)
             .Select(static summary => summary!)
             .OrderByDescending(static summary => summary.StartedAt)
             .ToArray();
     }
 
-    public SessionReplaySummary? TryRead(string metadataPath)
+    public SessionReplaySummary? TryRead(string metadataPath, bool requireSiblingTimeline = false)
     {
         if (!string.Equals(Path.GetExtension(metadataPath), ".json", StringComparison.OrdinalIgnoreCase))
         {
@@ -40,7 +40,7 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
                 return null;
             }
 
-            if (!root.TryGetProperty("schema", out var schemaProperty) ||
+            if (!root.TryGetProperty("schema", out var schemaProperty) || schemaProperty.ValueKind != JsonValueKind.String ||
                 !string.Equals(schemaProperty.GetString(), ResultSchemas.SessionReplay, StringComparison.Ordinal))
             {
                 return null;
@@ -52,12 +52,18 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
             var endedAt = GetRequiredDateTimeOffset(root, "endedAt");
             var reason = GetRequiredString(root, "reason");
             var exitCode = GetRequiredInt32(root, "exitCode");
-            var timelinePath = ResolveSiblingPath(metadataPath, GetRequiredString(root, "timelineFileName"));
+            var timelineFile = GetRequiredString(root, "timelineFileName");
+            if (requireSiblingTimeline && (Path.IsPathRooted(timelineFile) || timelineFile != Path.GetFileName(timelineFile) || timelineFile is "." or ".."))
+            {
+                return null;
+            }
+
+            var timelinePath = ResolveSiblingPath(metadataPath, timelineFile);
             var eventCount = GetRequiredInt32(root, "eventCount");
             var target = GetOptionalString(root, "target");
             var eventTypes = GetStringArray(root, "eventTypes");
             var (failureCapsulePath, failureCapsule) = TryReadFailureCapsule(metadataPath);
-            var (hasTimeline, highlights, sawFailureSignal) = ReadTimelineHighlights(timelinePath, sessionKind, failureCapsule);
+            var (hasTimeline, highlights, sawFailureSignal, sawExecution) = ReadTimelineHighlights(timelinePath, sessionKind, failureCapsule);
             return new SessionReplaySummary(
                 metadataPath,
                 timelinePath,
@@ -74,7 +80,8 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
                 eventTypes,
                 hasTimeline,
                 sawFailureSignal || exitCode != 0 || string.Equals(reason, "error", StringComparison.OrdinalIgnoreCase),
-                highlights);
+                highlights,
+                sawExecution);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException)
         {
@@ -82,7 +89,7 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
         }
     }
 
-    private (bool HasTimeline, IReadOnlyList<SessionReplayTimelineEntry> Highlights, bool SawFailureSignal) ReadTimelineHighlights(
+    private (bool HasTimeline, IReadOnlyList<SessionReplayTimelineEntry> Highlights, bool SawFailureSignal, bool SawExecution) ReadTimelineHighlights(
         string timelinePath,
         string sessionKind,
         FailureCapsuleManifest? failureCapsule)
@@ -90,7 +97,7 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
         var fullPath = Path.Join(_root, timelinePath);
         if (!_fileSystem.FileExists(fullPath))
         {
-            return (false, [], false);
+            return (false, [], false, false);
         }
 
         using var stream = _fileSystem.OpenRead(fullPath);
@@ -102,6 +109,7 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
         var tailEntries = new Queue<SessionReplayTimelineEntry>();
         SessionReplayTimelineEntry? latestStatsEntry = null;
         var sawFailureSignal = false;
+        var sawExecution = false;
         var sequence = 0;
 
         while (reader.ReadLine() is { } line)
@@ -111,7 +119,7 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
                 continue;
             }
 
-            var entry = TryParseTimelineEntry(line, sequence++, failureCapsule);
+            var entry = TryParseTimelineEntry(line, sequence++, failureCapsule, sessionKind, ref sawExecution);
             if (entry is null)
             {
                 continue;
@@ -168,7 +176,7 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
             highlights[entry.Sequence] = entry;
         }
 
-        return (true, highlights.Values.ToArray(), sawFailureSignal);
+        return (true, highlights.Values.ToArray(), sawFailureSignal, sawExecution);
     }
 
     private static IEnumerable<SessionReplayTimelineEntry> SelectFailureEntries(IReadOnlyList<SessionReplayTimelineEntry> entries)
@@ -234,7 +242,8 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
             MatchesFailureStep(entry.ScenarioId, entry.Scenario, entry.StepIndex, failureCapsule);
     }
 
-    private static SessionReplayTimelineEntry? TryParseTimelineEntry(string line, int sequence, FailureCapsuleManifest? failureCapsule)
+    private static SessionReplayTimelineEntry? TryParseTimelineEntry(
+        string line, int sequence, FailureCapsuleManifest? failureCapsule, string sessionKind, ref bool sawExecution)
     {
         using var document = JsonDocument.Parse(line);
         var root = document.RootElement;
@@ -250,6 +259,20 @@ internal sealed class SessionReplaySummaryReader(string root, IFileSystem fileSy
         {
             return null;
         }
+
+        // A successful step may fall outside the highlights retained for display.
+        sawExecution |= (sessionKind, type) switch
+        {
+            ("run", "scenario_step_passed" or "scenario_step_failed" or "scenario_step_continued_on_error") => true,
+            ("inspect" or "discover", SessionEventTypes.Inspect.ScreenSnapshot) => true,
+            ("inspect" or "discover", SessionEventTypes.Inspect.CommandResult) =>
+                root.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True,
+            ("view", SessionEventTypes.View.ScreenshotCaptured or SessionEventTypes.View.KeyCommandSent) => true,
+            ("view", SessionEventTypes.View.Stats) =>
+                root.TryGetProperty("stats", out var stats) && stats.ValueKind == JsonValueKind.Object &&
+                (GetOptionalInt32(stats, "decoded_frames") > 0 || GetOptionalInt32(stats, "presented_frames") > 0),
+            _ => false
+        };
 
         return new SessionReplayTimelineEntry(
             sequence,
@@ -774,7 +797,8 @@ internal sealed record SessionReplaySummary(
     IReadOnlyList<string> EventTypes,
     bool HasTimeline,
     bool HasFailureSignals,
-    IReadOnlyList<SessionReplayTimelineEntry> TimelineHighlights);
+    IReadOnlyList<SessionReplayTimelineEntry> TimelineHighlights,
+    bool HasExecutionEvidence);
 
 internal sealed record SessionReplayTimelineEntry(
     int Sequence,

@@ -190,6 +190,12 @@ internal sealed class AppCommandHumanFormatter(IConsoleIo console)
         var lines = new List<string>();
 
         AddScalar(lines, value, "status");
+        if (value.TryGetProperty("manifest", out var manifest) && manifest.ValueKind == JsonValueKind.Object &&
+            manifest.TryGetProperty("redaction", out var redaction) && redaction.ValueKind == JsonValueKind.Object)
+        {
+            AddScalar(lines, redaction, "scope");
+            AddScalar(lines, redaction, "warning");
+        }
         AddScalar(lines, value, "ready");
         AddScalar(lines, value, "fix");
         AddScalar(lines, value, "serial");
@@ -445,6 +451,8 @@ internal sealed class AppCommandHumanFormatter(IConsoleIo console)
         var lines = new List<string>();
         AddScalar(lines, value, "status");
         AddScalar(lines, value, "packet_status");
+        AddScalar(lines, value, "execution_evidence");
+        AddScalar(lines, value, "execution_evidence_reason");
         AddTriageSummary(lines, value);
         AddPrimaryFailureSummaryFromProperty(lines, value, "primary_failure");
         AddNextStepTitle(lines, value);

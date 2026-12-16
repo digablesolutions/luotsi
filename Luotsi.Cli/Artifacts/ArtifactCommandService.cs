@@ -567,7 +567,7 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
             }
 
             files = ValidateManifestFiles(files, manifestPath);
-            var redaction = ReadOptionalRedaction(root, manifestPath);
+            var redaction = ReadOptionalRedaction(root, manifestPath, files);
             var commands = recommendedCommandsElement.EnumerateArray()
                 .Select((element, index) =>
                 {
@@ -700,7 +700,7 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
             ? value.GetArrayLength()
             : 0;
 
-    private static ArtifactPackageRedactionResult? ReadOptionalRedaction(JsonElement root, string manifestPath)
+    private static ArtifactPackageRedactionResult? ReadOptionalRedaction(JsonElement root, string manifestPath, string[] files)
     {
         if (!root.TryGetProperty("redaction", out var redactionElement) || redactionElement.ValueKind == JsonValueKind.Null)
         {
@@ -719,10 +719,20 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
             throw new UsageException($"Artifact package manifest '{manifestPath}' has unsupported redaction mode '{mode}'.");
         }
 
-        return new ArtifactPackageRedactionResult(
+        var summary = new ArtifactPackageRedactionResult(
             mode,
             GetRequiredInt(redactionElement, "redacted_file_count", $"{manifestPath} redaction"),
             GetRequiredInt(redactionElement, "text_file_count", $"{manifestPath} redaction"));
+
+        // Older producers did not report coverage. Never trust a supplied warning or counts over the file list.
+        if (mode != RedactionModeLabSafe ||
+            !redactionElement.TryGetProperty("unreviewed_media_count", out _) ||
+            !redactionElement.TryGetProperty("other_uninspected_count", out _))
+        {
+            return summary;
+        }
+
+        return WithCoverage(summary, files);
     }
 
     private async Task<int> UnpackArtifactPackageAsync(string packagePath, string outputDirectory, bool force)
@@ -860,7 +870,35 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
             }
         }
 
-        return new ArtifactPackageRedactionResult(redactionMode, redactedFileCount, textFileCount);
+        return WithCoverage(new ArtifactPackageRedactionResult(redactionMode, redactedFileCount, textFileCount), sourceFiles);
+    }
+
+    private static ArtifactPackageRedactionResult WithCoverage(ArtifactPackageRedactionResult summary, IReadOnlyList<string> files)
+    {
+        var media = 0;
+        var other = 0;
+        foreach (var file in files)
+        {
+            if (IsTextLikeArtifact(file))
+            {
+                continue;
+            }
+
+            var extension = Path.GetExtension(file).ToLowerInvariant();
+            if (IsImage(extension) || IsVideo(extension) || extension is ".gif" or ".h264")
+            {
+                media++;
+            }
+            else
+            {
+                other++;
+            }
+        }
+
+        return summary.TextFileCount == files.Count - media - other &&
+            summary.RedactedFileCount >= 0 && summary.RedactedFileCount <= summary.TextFileCount
+            ? summary with { UnreviewedMediaCount = media, OtherUninspectedCount = other }
+            : summary;
     }
 
     private ArtifactListEntryResult CreateListEntry(string artifactRoot)
@@ -892,11 +930,11 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         {
             var extension = Path.GetExtension(file).ToLowerInvariant();
             var name = Path.GetFileName(file);
-            if (extension is ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp")
+            if (IsImage(extension))
             {
                 screenshots++;
             }
-            else if (extension is ".mp4" or ".webm" or ".mov" or ".mkv")
+            else if (IsVideo(extension))
             {
                 videos++;
             }
@@ -950,6 +988,10 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         Path.IsPathRooted(target) ||
         target.Contains(Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
         target.Contains(Path.AltDirectorySeparatorChar, StringComparison.Ordinal);
+
+    private static bool IsImage(string extension) => extension is ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp";
+
+    private static bool IsVideo(string extension) => extension is ".mp4" or ".webm" or ".mov" or ".mkv";
 
     private static bool IsTextLikeArtifact(string path)
     {
@@ -1184,6 +1226,14 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         builder.AppendLine($"- Package: `{EscapeMarkdown(result.Package)}`");
         builder.AppendLine($"- Output: `{EscapeMarkdown(result.OutputDirectory)}`");
         builder.AppendLine($"- Share safety: `{EscapeMarkdown(result.ShareSafety)}`");
+        if (result.Manifest.Redaction is { } redaction)
+        {
+            builder.AppendLine($"- Redaction scope: `{redaction.Scope}`");
+        }
+        if (result.Manifest.Redaction?.Warning is { } warning)
+        {
+            builder.AppendLine($"- **Warning** {warning}");
+        }
         builder.AppendLine($"- Lab-safe required: `{result.LabSafeRequired.ToString().ToLowerInvariant()}`");
         builder.AppendLine($"- SHA-256: `{EscapeMarkdown(result.Sha256)}`");
         if (result.Verification is not null)
@@ -1403,7 +1453,18 @@ internal sealed record ArtifactPackageVerificationResult(
 internal sealed record ArtifactPackageRedactionResult(
     string Mode,
     int RedactedFileCount,
-    int TextFileCount);
+    int TextFileCount,
+    int? UnreviewedMediaCount = null,
+    int? OtherUninspectedCount = null)
+{
+    public string Scope => Mode == "lab-safe" ? "text_only" : "none";
+    public string Coverage => UnreviewedMediaCount.HasValue && OtherUninspectedCount.HasValue ? "counted" : "unknown";
+    public string? Warning => Coverage == "unknown"
+        ? "Redaction coverage unknown. Review all files before sharing."
+        : UnreviewedMediaCount > 0 || OtherUninspectedCount > 0
+            ? $"Text-only redaction. Review before sharing ({UnreviewedMediaCount} unreviewed media, {OtherUninspectedCount} other uninspected files)."
+            : null;
+}
 
 internal sealed record ArtifactPackageManifestResult(
     string Schema,

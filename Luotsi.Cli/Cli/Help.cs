@@ -85,6 +85,8 @@ Artifacts:
   By default packages are exact copies. Use --redact lab-safe to redact
   obvious secrets from text-like zip entries while leaving source artifacts
   and binary media unchanged; the manifest records the redaction policy used.
+  --require-lab-safe checks the declared mode only. Review unreviewed media
+  and other uninspected files before sharing. Older counts may be unknown.
   Use --dry-run to preview the output path, manifest, and entry count without
   writing.
   artifacts unpack extracts a zip into a local artifact root with zip-slip
@@ -458,6 +460,8 @@ Examples:
   After package restore, regenerate the packet at the new root before --check.
   Regeneration writes local navigation metadata; retain the original ZIP and SHA-256.
   --check rejects missing/zero-byte evidence references, not all invalid payloads.
+  A valid packet can have execution_evidence=inconclusive (empty or plan only).
+  Require observed execution evidence and the original run result in CI.
   Use artifacts verify --sha256 <expected-digest> for original package integrity.
   luotsi replay open --last --artifacts artifacts --dry-run
   luotsi replay summarize --artifacts artifacts/20260518-100000-view

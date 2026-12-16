@@ -40,6 +40,33 @@ Markdown packet. A successful check returns `luotsi-run-summary-check.v1` with
 `evidence_files`, `triage_checklist`, and `primary_failure` copied from the
 packet so validation can feed directly into the next agent command.
 
+## Checking for execution
+
+`replay packet --check` preserves its structural exit code. A valid empty or plan-only
+packet exits zero with `data.execution_evidence` set to `inconclusive`. The accompanying
+`data.execution_evidence_reason` explains the result. Missing or empty referenced
+evidence still fails validation.
+
+`observed` requires matching session and failure counts and at least one recognized
+event per session in its sibling timeline. Luotsi checks standard `session-replay.json`
+files and reads actual events, including scenario step results, successful inspect or discovery
+command results or screen snapshots, and view stats with decoded or presented frames,
+screenshots or key commands.
+A failed step counts as execution. Unrecognized or incomplete evidence can remain
+inconclusive. These signals cannot establish completion, authenticity or device success.
+
+For a CI job requiring a successful run, preserve the original runner exit code and
+check the packet separately. Use a fresh artifact root for each run.
+
+```bash
+set -euo pipefail
+test "$run_exit_code" -eq 0
+luotsi replay packet --artifacts "$root" --check |
+  jq -e '.ok == true and .data.status == "valid" and
+         .data.execution_evidence == "observed" and
+         .data.packet_status == "passed_or_incomplete" and .data.failure_count == 0'
+```
+
 ## Top-level fields
 
 | Field | Type | Required | Meaning |
