@@ -3,6 +3,12 @@ namespace Luotsi.Cli.Artifacts;
 internal static class ArtifactIndexTheme
 {
     public const string Css = """
+    .offline-demo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 30%); gap: 1.5rem; align-items: center; }
+    .offline-demo p { line-height: 1.55; }
+    .offline-demo figure { margin: 0; text-align: center; }
+    .offline-demo img { max-width: 100%; max-height: 360px; border-radius: 8px; }
+    .offline-demo figcaption { font-size: .85rem; color: var(--muted); }
+    @media (max-width: 680px) { .offline-demo { grid-template-columns: minmax(0, 1fr); } }
     :root {
       color-scheme: dark;
       --bg: #07111f;

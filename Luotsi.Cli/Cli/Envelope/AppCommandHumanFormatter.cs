@@ -189,6 +189,16 @@ internal sealed class AppCommandHumanFormatter(IConsoleIo console)
 
         var lines = new List<string>();
 
+        if (value.TryGetProperty("schema", out var schema) && schema.ValueKind == JsonValueKind.String &&
+            schema.GetString() == Artifacts.ReplayDemo.Schema)
+        {
+            foreach (var field in value.EnumerateObject())
+            {
+                AddScalar(lines, value, field.Name);
+            }
+            return lines;
+        }
+
         AddScalar(lines, value, "status");
         if (value.TryGetProperty("manifest", out var manifest) && manifest.ValueKind == JsonValueKind.Object &&
             manifest.TryGetProperty("redaction", out var redaction) && redaction.ValueKind == JsonValueKind.Object)

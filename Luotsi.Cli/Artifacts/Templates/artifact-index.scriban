@@ -62,6 +62,25 @@
       </div>
 {{ end }}
     </header>
+{{ if index.is_offline_demo }}
+    <section class="offline-demo" aria-label="Offline replay example">
+      <div>
+        <div class="eyebrow">Offline demo · Android 6</div>
+        <h2>Why did screen-state fail?</h2>
+        <p><strong>Recorded failure</strong> · 17:44:05–17:44:19 UTC</p>
+        <p>The UI hierarchy was empty or invalid XML. The fallback screenshot shows the Commands tab.
+          The log and timeline reconstruct the recorded timestamps and an error excerpt.</p>
+        <p><a href="recorded/command.log">Command log</a> · <a href="recorded/session-timeline.jsonl">Timeline</a></p>
+        <p><strong>Synthetic pass</strong> · 17:45:00–17:45:01 UTC</p>
+        <p>The same action returns a readable hierarchy in this example. No device fix was verified.</p>
+        <p><a href="synthetic/command.log">Comparison log</a> · <a href="synthetic/session-timeline.jsonl">Timeline</a></p>
+      </div>
+      <figure>
+        <a href="screen-state-fallback.png"><img src="screen-state-fallback.png" alt="Buggy Controller with the Commands tab selected"></a>
+        <figcaption>Recorded fallback · separate capture, exact time unknown</figcaption>
+      </figure>
+    </section>
+{{ end }}
 {{ if !index.has_artifacts }}
     <section><h2>Artifacts</h2><div class="empty">No artifacts have been written yet.</div></section>
 {{ else }}

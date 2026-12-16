@@ -92,6 +92,11 @@ internal sealed class AppCommandRouteBootstrapper(
     {
         if (string.Equals(options.Command, "replay", StringComparison.OrdinalIgnoreCase))
         {
+            if (ReplayDemo.Matches(options))
+            {
+                return ReplayDemo.Create(options, _fileSystem);
+            }
+
             var artifactRoot = ResolveReplayArtifactRoot(options);
             return ArtifactSession.AttachExisting(artifactRoot, _fileSystem, options.Get("poll-artifacts"));
         }

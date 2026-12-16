@@ -11,6 +11,7 @@ internal sealed record ArtifactIndexModel(
     IReadOnlyList<ReplayWorkflowCommandModel> ReplayWorkflowCommands,
     IReadOnlyList<ArtifactSectionModel> ArtifactSections)
 {
+    public bool IsOfflineDemo { get; init; }
     public bool HasFailureWorkbench => FailureWorkbench is not null;
     public bool HasReplaySessions => ReplaySessions.Count > 0;
     public bool HasReplayWorkflowCommands => ReplayWorkflowCommands.Count > 0;

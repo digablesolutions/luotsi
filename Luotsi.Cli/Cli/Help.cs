@@ -439,6 +439,7 @@ Notes:
 Luotsi help: replay
 
 Usage:
+  luotsi replay demo [--artifacts <parent-directory>] [--human]
   luotsi replay open --artifacts <artifact-root> [--dry-run] [--write-json] [--write-markdown]
   luotsi replay open --last [--artifacts <directory>] [--dry-run] [--write-json] [--write-markdown]
   luotsi replay packet --artifacts <artifact-root> [--check]
@@ -453,6 +454,10 @@ Usage:
   luotsi replay search --artifacts <artifact-root> --contains <text> [--limit 50]
 
 Examples:
+  luotsi replay demo --human
+  Create a fresh offline example under ./luotsi-demo or the supplied parent.
+  Compare a recorded screen-state failure with a synthetic pass. No device
+  or browser is needed. Demo sessions cannot establish execution in CI.
   luotsi replay open --artifacts artifacts/20260518-100000-view --write-json --write-markdown
   luotsi replay packet --artifacts artifacts/20260518-100000-run
   luotsi replay packet --artifacts artifacts/20260518-100000-run --check
