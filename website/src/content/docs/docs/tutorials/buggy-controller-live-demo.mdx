@@ -9,16 +9,18 @@ import mapScreenshot from '../../../../assets/tutorials/buggy-controller-live-de
 import visionScreenshot from '../../../../assets/tutorials/buggy-controller-live-demo/vision.png';
 import fallbackScreenshot from '../../../../assets/tutorials/buggy-controller-live-demo/screen-state-fallback.png';
 
-Use this page when you want a concrete real-device Android automation example, especially if the question is how Luotsi behaves on older hardware with weak hierarchy output.
+## When screen-state failed
 
-## Start from these pages first
+On an Android 6 phone, `luotsi screen-state` could not read the UI hierarchy. Here is the [recorded error](https://github.com/digablesolutions/luotsi/blob/main/docs/assets/tutorials/buggy-controller-live-demo/outputs/screen-state-failure-envelope.json) alongside the screen Luotsi captured during the failure.
 
-- [Installation](../../getting-started/installation/)
-- [Quickstart](../../getting-started/quickstart/)
-- [Inspect and Scenarios](../../core-workflows/inspect-and-scenarios/)
-- [Replay and Artifacts](../../core-workflows/replay-and-artifacts/)
+> UI hierarchy dump was empty or invalid XML. See hierarchy-invalid.xml for the raw dump.
 
-This tutorial condenses the repo's end-to-end Buggy Controller walkthrough into the parts that matter when you want to see Luotsi on a real device, understand the artifact trail, and verify that the workflow still holds when `uiautomator dump` is unreliable.
+<figure>
+  <img src={fallbackScreenshot.src} width="240" height="400" alt="Buggy Controller on the Commands tab, showing Disconnected above the E-STOP and GO controls." />
+  <figcaption>The controls were visible. The image alone cannot tell us whether they responded to taps or why Android returned unusable XML.</figcaption>
+</figure>
+
+A separate [ten-step run](https://github.com/digablesolutions/luotsi/blob/main/docs/assets/tutorials/buggy-controller-live-demo/outputs/deep-tour-report.json) passed using five coordinate taps and five screenshot captures. The report confirms that Luotsi sent those taps and captured images. It does not establish that each tap worked or that the hierarchy issue was fixed.
 
 ## What it demonstrates
 
@@ -61,7 +63,7 @@ luotsi run `
 
 If you are running directly from a source checkout instead of an installed CLI, prepend `dotnet run --no-build --no-launch-profile --project Luotsi.Cli --` to the same commands.
 
-The checked-in sample run passed with ten steps, five coordinate taps, one screenshot assertion, and four captured screenshots.
+The current scenario adds a check on the first screenshot’s dimensions. Its coordinates assume the sample layout, so check the screen size before running it on another device.
 
 ## What the run looked like
 
@@ -83,15 +85,6 @@ The checked-in sample run passed with ten steps, five coordinate taps, one scree
 <figure>
   <img src={visionScreenshot.src} alt="Buggy Controller Vision tab captured during the Luotsi walkthrough." />
   <figcaption>The Vision tab is one of the slower capture points in the sample report, which makes it a useful artifact for replay-oriented triage.</figcaption>
-</figure>
-
-## Why screenshot-first scenarios were the right fit
-
-This device is old enough that `uiautomator dump` can fail instead of returning usable XML. In that environment, Luotsi still gives you a workable automation loop: coordinate taps, screenshot assertions, JSON and JUnit reports, replay metadata, and failure bundles that explain what broke.
-
-<figure>
-  <img src={fallbackScreenshot.src} alt="Fallback screenshot captured when screen-state and hierarchy extraction failed on an older Android device." />
-  <figcaption>Even the hierarchy failure path leaves behind a structured error and a screenshot artifact, which is exactly the kind of evidence you want in CI or while debugging remotely.</figcaption>
 </figure>
 
 ## After the run
