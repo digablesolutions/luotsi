@@ -1,0 +1,10 @@
+{
+  "name": "emulator confirmation",
+  "steps": [
+    { "name": "reset app", "action": "forceStop", "package": "dev.luotsi.proof" },
+    { "name": "open app", "action": "startApp", "package": "dev.luotsi.proof", "activity": ".ProofActivity", "wait": true },
+    { "name": "tap ready", "action": "tapText", "text": "READY", "timeoutSec": 10 },
+    { "name": "verify confirmation", "action": "waitVisible", "text": "CONFIRMED", "timeoutSec": 10 },
+    { "name": "capture result", "action": "captureArtifacts", "label": "proof" }
+  ]
+}
