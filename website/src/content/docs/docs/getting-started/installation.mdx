@@ -3,6 +3,8 @@ title: Installation
 description: Install Luotsi from GitHub Releases or build it from source, then validate the local setup against a real device.
 ---
 
+import Compatibility from '../../../../components/Compatibility.astro';
+
 Luotsi is distributed as a self-contained CLI through GitHub Releases. The quickest path is the per-user release installer for your platform.
 
 ## Windows
@@ -64,3 +66,13 @@ Use `doctor` when you want the broad first-run report. Without `--device` or `--
 - Continue to [Quickstart](../quickstart/)
 - Open the [GitHub Releases page](https://github.com/digablesolutions/luotsi/releases)
 - Open the [CLI command groups](../../reference/cli-command-groups/) when you are ready to choose the next workflow command
+
+## Compatibility
+
+Each cell links to the job that produced the result when one is available. **Built** means the archive was packaged. **Launched** requires the extracted CLI to report the expected revision and architecture and replay a synthetic session on its own host. **Emulator** checks a real UI transition on Android API 35 and replays the evidence after shutdown.
+
+<Compatibility />
+
+**Stale** means a successful run is over 30 days old. **Unavailable** means there is no matching evidence, including for a dedicated phone. **Unverified** covers incomplete or skipped jobs and successful jobs in a run that did not pass overall. **Failed** identifies a failed or timed-out job.
+
+Other host architectures and iOS targets are unsupported by this distribution. A passing emulator check covers one Android image. Real phones and vendor-specific software need separate verification.

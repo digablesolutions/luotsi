@@ -1,0 +1,224 @@
+[
+  {
+    "generated": "2026-12-16",
+    "channel": "Development",
+    "ref": "main",
+    "sha": "d6e282210ad2b6d33a615081c48c34b7a9fbaf7c",
+    "date": "2026-12-16",
+    "runUrl": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205",
+    "conclusion": "success",
+    "rows": [
+      {
+        "label": "Windows x64",
+        "checks": [
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153251704074"
+          },
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153252875873"
+          },
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153253835019"
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          }
+        ]
+      },
+      {
+        "label": "Linux x64",
+        "checks": [
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153251704042"
+          },
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153252876054"
+          },
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153253834959"
+          },
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153251704025"
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          }
+        ]
+      },
+      {
+        "label": "Mac arm64",
+        "checks": [
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153252875908"
+          },
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153253835079"
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          }
+        ]
+      },
+      {
+        "label": "Mac Intel",
+        "checks": [
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153252875856"
+          },
+          {
+            "status": "Passed",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/49747846205/job/153253835025"
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "generated": "2026-12-16",
+    "channel": "Stable",
+    "ref": "v0.1.0",
+    "sha": "eeb37c85a3b5277cbb241ae32425356b9b1092ba",
+    "date": "2026-06-14",
+    "runUrl": "https://github.com/digablesolutions/luotsi/actions/runs/27489455911",
+    "conclusion": "success",
+    "rows": [
+      {
+        "label": "Windows x64",
+        "checks": [
+          {
+            "status": "Stale",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/27489455911/job/81251691746"
+          },
+          {
+            "status": "Stale",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/27489455911/job/81251845466"
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          }
+        ]
+      },
+      {
+        "label": "Linux x64",
+        "checks": [
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Stale",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/27489455911/job/81251845461"
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          }
+        ]
+      },
+      {
+        "label": "Mac arm64",
+        "checks": [
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Stale",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/27489455911/job/81251845450"
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          }
+        ]
+      },
+      {
+        "label": "Mac Intel",
+        "checks": [
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Stale",
+            "url": "https://github.com/digablesolutions/luotsi/actions/runs/27489455911/job/81251845462"
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          },
+          {
+            "status": "Unavailable",
+            "url": null
+          }
+        ]
+      }
+    ]
+  }
+]

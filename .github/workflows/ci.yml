@@ -240,6 +240,10 @@ jobs:
         working-directory: website
         run: npm ci
 
+      - name: Test compatibility reporting
+        working-directory: website
+        run: node --test scripts/compatibility.test.mjs
+
       - name: Validate website
         working-directory: website
         run: npm run check
