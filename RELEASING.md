@@ -138,3 +138,18 @@ python3 eng/ci/smoke-archive.py candidate/luotsi-cli-linux-x64.tar.gz linux-x64 
 The check downloads the pinned v0.1.0 archive, verifies its digest and serves local release metadata and bytes to the installer. It runs a clean install with extras skipped and an upgrade with default extras. It invokes the installed shim, compares CLI and helper hashes, checks FFmpeg files where supported, and runs an offline replay. Both a partial transfer and a checksum mismatch must leave the previous version usable. Temporary homes and test files are discarded. The `native-smoke-<rid>` artifacts retain the results without raw installer logs or home paths.
 
 Before promoting a prerelease, repeat the check on all four hosts with the downloaded prerelease archives and checksum sidecars. Record the run links and any unavailable hosts in the release notes. The local transport exercises the candidate before publication. It cannot verify the public release URLs or shell profile updates.
+
+After publishing, repeat the native checks from the default branch against the public downloads. Download SHA256SUMS and verify its attestation against the expected tag and commit first. For example, from the checkout with the published tag fetched, run
+
+```bash
+set -euo pipefail
+tag=v0.2.0-rc.1
+gh release download "$tag" --pattern SHA256SUMS
+gh attestation verify SHA256SUMS --repo digablesolutions/luotsi \
+  --source-ref "refs/tags/$tag" --source-digest "$(git rev-parse "$tag^{commit}")" \
+  --signer-workflow digablesolutions/luotsi/.github/workflows/release.yml
+gh workflow run native-archives.yml --ref main -f source-ref="$tag" \
+  -f manifest-sha256="$(sha256sum SHA256SUMS | cut -d' ' -f1)"
+```
+
+The manual run checks out the tag, compares the downloaded installer to the tagged script, checks both downloads against SHA256SUMS and runs the installer tests with the downloaded files. Record all four job links and compare the reported archive digests to the Release run. Verify attestations separately before promotion. This workflow requires a tag containing the installer test harness.

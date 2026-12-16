@@ -1,6 +1,16 @@
 name: Native archive checks
 
 on:
+  workflow_dispatch:
+    inputs:
+      source-ref:
+        description: Published release tag to verify (v0.2.0-rc.1 or later)
+        required: true
+        type: string
+      manifest-sha256:
+        description: SHA-256 of the independently attested SHA256SUMS file
+        required: true
+        type: string
   workflow_call:
     inputs:
       artifact-prefix:
@@ -34,7 +44,7 @@ jobs:
       - name: Checkout tested revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.source-ref }}
+          ref: ${{ inputs.artifact-prefix && inputs.source-ref || format('refs/tags/{0}', inputs.source-ref) }}
           persist-credentials: false
 
       - name: Set up Python
@@ -43,10 +53,45 @@ jobs:
           python-version: '3.13'
 
       - name: Download candidate archive
+        if: inputs.artifact-prefix != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: ${{ inputs.artifact-prefix }}${{ matrix.rid }}
           path: candidate
+
+      - name: Verify published archive and installer against the tag
+        if: inputs.artifact-prefix == ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.source-ref }}
+          MANIFEST: ${{ inputs.manifest-sha256 }}
+          RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Invalid release tag"; exit 1; }
+          ext=tar.gz
+          script=sh
+          if [[ "$RID" == win-x64 ]]; then ext=zip; script=ps1; fi
+          archive="luotsi-cli-${TAG#v}-$RID.$ext"
+          installer="luotsi-install.$script"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir candidate \
+            --pattern "$archive" --pattern "$archive.sha256" --pattern "$installer" --pattern SHA256SUMS
+          cd candidate
+          python - "$archive" "$installer" <<'PYTHON'
+          import hashlib, os, pathlib, sys
+          manifest = pathlib.Path("SHA256SUMS").read_bytes()
+          if hashlib.sha256(manifest).hexdigest() != os.environ["MANIFEST"]:
+              raise SystemExit("Published manifest differs from the attested copy")
+          lines = manifest.decode("ascii").splitlines()
+          for name in sys.argv[1:]:
+              with open(name, "rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+              if f"{digest}  {name}" not in lines:
+                  raise SystemExit(f"Published checksum mismatch for {name}")
+          PYTHON
+          git show "HEAD:scripts/install.$script" | cmp - "$installer"
+          cp "$installer" "../scripts/install.$script"
 
       - name: Verify native launch, installation and upgrade recovery
         shell: bash
