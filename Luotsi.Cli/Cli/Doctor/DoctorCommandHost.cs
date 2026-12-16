@@ -31,7 +31,8 @@ internal sealed class DoctorCommandHost(
         if (string.IsNullOrWhiteSpace(options.Get("device")) && string.IsNullOrWhiteSpace(options.Get("device-query")))
         {
             var guidance = await BuildDeviceGuidanceAsync(runner, options.Get("package")).ConfigureAwait(false);
-            _envelopeWriter.WriteSuccess(options.Command ?? "doctor", started, guidance, artifacts.ToData(), AppCommandConsoleOutputModeResolver.Resolve(options));
+            _envelopeWriter.WriteSuccess(options.Command ?? "doctor", started, guidance, artifacts.ToData(), AppCommandConsoleOutputModeResolver.Resolve(options),
+                CommandContinuation.Doctor(guidance, options.Get("package")));
             return string.Equals(guidance.Status, "ready_to_select", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
         }
 

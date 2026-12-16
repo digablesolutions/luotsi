@@ -239,6 +239,9 @@ jobs:
           cache: npm
           cache-dependency-path: website/package-lock.json
 
+      - name: Check Python and JavaScript continuation examples
+        run: python3 examples/agents/test-continuations.py
+
       - name: Install website dependencies
         working-directory: website
         run: npm ci

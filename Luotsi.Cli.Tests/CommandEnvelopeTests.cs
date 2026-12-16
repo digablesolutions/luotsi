@@ -908,6 +908,8 @@ public sealed partial class AppTests
         Assert.Equal(1, runExitCode);
         Assert.False(runEnvelope.RootElement.GetProperty("ok").GetBoolean());
         Assert.NotNull(artifactRoot);
+        Assert.Equal(["replay", "packet", "--artifacts", artifactRoot],
+            runEnvelope.RootElement.GetProperty("continuation").GetProperty("arguments").EnumerateArray().Select(x => x.GetString()));
 
         var replayConsole = new FakeConsole();
         var replayApp = new App(new AppDependencies
@@ -1399,10 +1401,13 @@ public sealed partial class AppTests
         });
 
         var writeExitCode = await app.RunAsync(["replay", "packet", "--artifacts", replayRoot]);
+        using var packet = console.ParseSingleOutputAsJson();
+        Assert.Equal("--check", packet.RootElement.GetProperty("continuation").GetProperty("arguments")[4].GetString());
         console.OutputLines.Clear();
         var checkExitCode = await app.RunAsync(["replay", "packet", "--check", "--artifacts", replayRoot]);
         using var envelope = console.ParseSingleOutputAsJson();
 
+        Assert.Equal("terminal", envelope.RootElement.GetProperty("continuation").GetProperty("outcome").GetString());
         Assert.Equal(0, writeExitCode);
         Assert.True(checkExitCode == 0, string.Join(Environment.NewLine, console.OutputLines));
         var data = envelope.RootElement.GetProperty("data");
@@ -6458,6 +6463,8 @@ public sealed partial class AppTests
 
         using var sessionEnded = JsonDocument.Parse(console.OutputLines[4]);
         Assert.Equal(SessionEventTypes.Inspect.SessionEnded, sessionEnded.RootElement.GetProperty("type").GetString());
+        Assert.Equal(Path.Join("/tmp/test-artifacts", "20260515-120000-inspect"),
+            sessionEnded.RootElement.GetProperty("continuation").GetProperty("arguments")[3].GetString());
         Assert.Equal(["Sign in"], host.TapTextRequests);
 
         var replayPath = Path.Join("/tmp/test-artifacts", "20260515-120000-inspect", "session-replay.json");
@@ -6674,6 +6681,9 @@ public sealed partial class AppTests
 
         using var sessionError = JsonDocument.Parse(console.OutputLines[1]);
         Assert.Equal(SessionEventTypes.Inspect.SessionError, sessionError.RootElement.GetProperty("type").GetString());
+        var action = sessionError.RootElement.GetProperty("continuation");
+        Assert.Contains("Wait for inspect to exit", action.GetProperty("prerequisites").EnumerateArray().Select(x => x.GetString()));
+        Assert.NotEmpty(action.GetProperty("side_effects").EnumerateArray());
         Assert.Contains("fatal", sessionError.RootElement.GetProperty("error").GetProperty("message").GetString(), StringComparison.Ordinal);
     }
 

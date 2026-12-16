@@ -570,6 +570,10 @@ public sealed record CommandEnvelope(bool Ok, string? Command, DateTimeOffset St
     /// </summary>
     public string Schema => ResultSchemas.CommandEnvelope;
 
+    /// <summary>Structured next step for supported workflows.</summary>
+    [System.Text.Json.Serialization.JsonInclude]
+    internal Cli.Envelope.CommandContinuation? Continuation { get; init; }
+
     /// <summary>
     /// Gets duration in milliseconds.
     /// </summary>

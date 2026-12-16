@@ -131,6 +131,8 @@ public sealed partial class AppTests
         using var output = console.ParseSingleOutputAsJson();
         Assert.True(exit == actual, output.RootElement.ToString());
         Assert.Equal(exit == 0, output.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal(exit == 0 ? "terminal" : "needs_input",
+            output.RootElement.GetProperty("continuation").GetProperty("outcome").GetString());
         var gate = output.RootElement.GetProperty("data").GetProperty("evidence_gate");
         var verdict = exit switch { 0 => "passed", 1 => "failed", _ => "inconclusive" };
         Assert.Equal(verdict, gate.GetProperty("verdict").GetString());

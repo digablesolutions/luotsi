@@ -61,7 +61,10 @@ def read_envelope(text: str) -> dict[str, Any]:
 
 
 def is_command_envelope(value: Any) -> bool:
-    return isinstance(value, dict) and value.get("schema") == "luotsi-command.v1"
+    return isinstance(value, dict) and (
+        value.get("schema") == "luotsi-command.v1"
+        or (value.get("type") in ("session_ended", "session_error") and "continuation" in value)
+    )
 
 
 def is_loose_command_envelope(value: Any) -> bool:
@@ -82,6 +85,28 @@ def is_run_summary(value: Any) -> bool:
 
 
 def extract_next_command(envelope: dict[str, Any]) -> str | None:
+    if "continuation" in envelope:
+        if not is_command_envelope(envelope) or is_run_summary(envelope):
+            raise ValueError("unexpected continuation source")
+        action = envelope["continuation"]
+        if not isinstance(action, dict) or action.get("outcome") not in ("runnable", "needs_input", "terminal"):
+            raise ValueError("invalid continuation")
+        if not isinstance(action.get("reason"), str) or not action["reason"].strip():
+            raise ValueError("missing continuation reason")
+        for field in ("side_effects", "prerequisites"):
+            if not isinstance(action.get(field), list) or not all(isinstance(item, str) for item in action[field]):
+                raise ValueError("invalid continuation metadata")
+        args = action.get("arguments")
+        if action["outcome"] == "runnable":
+            if (action.get("executable") != "luotsi" or not isinstance(args, list) or not args
+                    or args[0] not in ("replay", "doctor", "artifacts")
+                    or any(not isinstance(arg, str) or not arg.strip()
+                           or any(c in arg for c in "<>{}\0\r\n") for arg in args)):
+                raise ValueError("invalid continuation arguments")
+        elif "arguments" in action or "executable" in action:
+            raise ValueError("unexpected command on stop outcome")
+        return json.dumps(action)
+
     if is_run_summary(envelope):
         command = extract_next_command_from_mapping(envelope)
         if command:

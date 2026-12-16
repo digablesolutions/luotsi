@@ -25,7 +25,33 @@ This is the default contract for CLI commands, including scenario execution unle
 
 For local terminal readability, one-shot commands also accept `--human` or `--console-output human`. That mode leads with the artifact path, a `guide:` reminder that the artifact root is durable evidence, and a `next:` command when Luotsi can name the follow-up before the rest of the concise text summary. The default and `--json` keep the full machine-readable envelope. Use `--quiet` or `--console-output quiet` to suppress successful command output while still printing failure envelopes. Luotsi does not use a global `--output` switch for this because some commands already use `--output` for file paths.
 
-When an agent or CI job needs the next action, read command hints in this order:
+## Follow one continuation
+
+Available on main after v0.2.0-rc.1. Check the process exit code and `ok` first. A failed run can still provide useful evidence. When the optional top-level `continuation` exists, use it exclusively. Each action includes a `reason`, `side_effects` and `prerequisites`.
+
+- `runnable` supplies an `executable` and an `arguments` array. Confirm prerequisites and approve side effects before passing each argument unchanged to a process API.
+- `needs_input` pauses for a decision, for example when no authorized device is online or a path contains a placeholder.
+- `terminal` ends automatic follow-up. Read the actual verdict separately. Both stop outcomes omit the executable and arguments.
+
+For example, after a failed run, use the trusted local response and a writable root you control. This Python example allows only a packet write in that exact directory.
+
+```python
+import subprocess
+
+action = response["continuation"]
+expected = ["replay", "packet", "--artifacts", approved_root]
+if (not response["ok"] and action["outcome"] == "runnable"
+        and action["executable"] == "luotsi" and action["arguments"] == expected):
+    subprocess.run(["luotsi", *expected], check=True, shell=False)
+```
+
+Doctor can select a single device. Inspect attaches its handoff to the final JSONL event, so wait for process exit before reading the completed artifacts. Packet creation leads to a check. Verification offers digest-pinned dry-run intake. Actual intake can regenerate a local packet, while reduced support exports end at the summary.
+
+The Python and JavaScript extractors print the action as JSON and never execute it. They retain plain display strings for older inputs without a continuation. Treat saved commands and downloaded artifacts as untrusted. Never pass their text to a shell.
+
+## Legacy command hints
+
+Only when the continuation is absent, read command hints in this order:
 
 1. `data.recommended_next_action_command` when a check result exposes the direct continuation command; command-envelope `data` fields use snake_case.
 2. `data.recommended_next_action.command` when the command can name one best action.

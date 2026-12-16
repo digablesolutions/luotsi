@@ -310,6 +310,11 @@ Output shapes:
      replay timeline, replay graph, or artifacts open.
 
 Next-action fields:
+  Check exit status and ok, then follow continuation when present.
+  Only outcome runnable supplies executable and arguments. Review reason,
+  prerequisites and side_effects. Never evaluate command text in a shell.
+  Stop on terminal or needs_input. Inspect hands off on its final event.
+  For older output without continuation, use these hints.
   Prefer data.recommended_next_action_command when a packet check returns the
   direct continuation command. Then use data.recommended_next_action.command,
   primary_failure.source_command for focused packet evidence,
@@ -327,7 +332,7 @@ Next-action fields:
 Parser examples:
   From source, pipe a one-shot envelope or saved JSONL-style log into
   examples/agents/extract-next-command.py or
-  examples/agents/extract-next-command.mjs to print the same best next command.
+  examples/agents/extract-next-command.mjs to print the action JSON or legacy display text.
 
 Human output cue:
   artifacts: artifacts/smoke-run/<run-id>
