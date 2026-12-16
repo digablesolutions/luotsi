@@ -56,7 +56,7 @@ Usage:
   luotsi artifacts list [--artifacts <directory>] [--limit 20]
   luotsi artifacts info (<artifact-root-or-run-id-or-package.zip> | --last [--artifacts <directory>])
   luotsi artifacts open (<artifact-root-or-run-id> | --last [--artifacts <directory>]) [--dry-run]
-  luotsi artifacts pack <artifact-root-or-run-id> [--output <file.zip>] [--force] [--dry-run] [--redact lab-safe|off]
+  luotsi artifacts pack <artifact-root-or-run-id> [--output <file.zip>] [--force] [--dry-run] [--redact lab-safe|off|support] [--approve-media-sha256 <hex>]
   luotsi artifacts verify <artifact.zip> [--output <directory>] [--require-lab-safe] [--sha256 <digest>]
   luotsi artifacts unpack <artifact.zip> [--output <directory>] [--force] [--dry-run] [--require-lab-safe] [--sha256 <digest>]
   luotsi artifacts intake <artifact.zip> [--output <directory>] [--force] [--dry-run] [--require-lab-safe] [--sha256 <digest>] [--write-json] [--write-readme] [--open]
@@ -82,6 +82,10 @@ Artifacts:
   Add --require-lab-safe to make verify, unpack, or intake an enforcing handoff gate:
   packages that were not packed with --redact lab-safe return blocked status
   for verify or a usage error for unpack/intake before any files are extracted.
+  For a reduced support summary use --redact support --dry-run, then
+  repeat without --dry-run. Raw evidence stays local. Only one reviewed
+  media file up to 64 MiB can be included with --approve-media-sha256 <hex>.
+  Full replay requires the original. Choose a new ZIP outside the root.
   By default packages are exact copies. Use --redact lab-safe to redact
   obvious secrets from text-like zip entries while leaving source artifacts
   and binary media unchanged; the manifest records the redaction policy used.
@@ -907,7 +911,7 @@ Command groups:
     artifacts list [--artifacts <directory>] [--limit 20]
     artifacts info (<artifact-root-or-run-id-or-package.zip> | --last [--artifacts <directory>])
     artifacts open (<artifact-root-or-run-id> | --last [--artifacts <directory>]) [--dry-run]
-    artifacts pack <artifact-root-or-run-id> [--output <file.zip>] [--force] [--dry-run] [--redact lab-safe|off]
+    artifacts pack <artifact-root-or-run-id> [--output <file.zip>] [--force] [--dry-run] [--redact lab-safe|off|support] [--approve-media-sha256 <hex>]
     artifacts verify <artifact.zip> [--output <directory>] [--require-lab-safe] [--sha256 <digest>]
     artifacts unpack <artifact.zip> [--output <directory>] [--force] [--dry-run] [--require-lab-safe] [--sha256 <digest>]
     artifacts intake <artifact.zip> [--output <directory>] [--force] [--dry-run] [--require-lab-safe] [--sha256 <digest>] [--write-json] [--write-readme] [--open]

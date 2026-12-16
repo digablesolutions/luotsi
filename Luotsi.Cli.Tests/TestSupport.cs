@@ -147,8 +147,11 @@ internal sealed class FakeFileSystem : IFileSystem
             ? System.Text.Encoding.UTF8.GetBytes(text)
             : _binaryFiles[path]);
 
+    public string? FailReadPath { get; init; }
+
     public Stream OpenRead(string path)
     {
+        if (path == FailReadPath) throw new IOException("Simulated read failure.");
         if (_files.TryGetValue(path, out var text))
         {
             return new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text), writable: false);

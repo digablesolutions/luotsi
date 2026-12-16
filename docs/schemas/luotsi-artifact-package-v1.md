@@ -129,3 +129,13 @@ Each `recommended_commands` item is an object with:
 - Missing `luotsi-artifact-package.json` is invalid for supported packages and `artifacts info` / `artifacts verify` / `artifacts unpack` / `artifacts intake` fail with a usage error.
 - Invalid manifest JSON or missing required fields must fail info/verify/unpack/intake validation early with a clear usage error.
 - New manifest revisions should use a new `schema` value rather than changing the meaning of existing required fields in place.
+
+## Support export
+
+On builds after v0.2.0-rc.1, preview with `luotsi artifacts pack ./run --redact support --output support.zip --dry-run`. Review the counts, remove `--dry-run` and use a new file outside the source root. Keep the original for replay, strict checks and step-level diagnosis. Share the ZIP alone. Local command output can contain paths.
+
+The ZIP contains a v1 manifest with run ID `support`, creation time and no suggested commands, plus `support-summary.json`. This compact UTF-8 JSON file contains only omission counts, numbers of recognized session summaries and failures, and optional approved media name and digest. Unreadable session metadata counts as other. Categories are filename hints. Original paths, logs, UI trees, timelines, credentials, reports and unknown files are discarded regardless of their contents. Review counts, ZIP name and timestamps for sensitive context.
+
+To include one original PNG, JPG, JPEG, WebP, BMP, GIF, MP4, WebM, MOV, MKV or H264 file (64 MiB maximum), inspect all bytes including metadata, visible identifiers, every frame and audio. Compute its SHA-256 locally and pass `--approve-media-sha256 <hex>` on both commands. The first match becomes `approved.<extension>`. No format validation or scrubbing occurs.
+
+`manifest.support_export.sender_declaration` mirrors the summary. Receivers verify `summary_sha256` against the compact serialized declaration and actual file, then the optional media digest and file set. Only trust `integrity=payload_hashes_verified` from your own current info, verify or intake command. Sender counts, consent and absence of private data cannot be independently established. Authenticate the whole ZIP using `--sha256` with a digest from a trusted separate channel. Legacy v1 readers can extract files but skip these extra checks. Ordinary v1 bundles still work. Support exports do not qualify for `--require-lab-safe`.
