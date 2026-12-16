@@ -451,6 +451,8 @@ internal sealed class AppCommandHumanFormatter(IConsoleIo console)
         var lines = new List<string>();
         AddScalar(lines, value, "status");
         AddScalar(lines, value, "packet_status");
+        AddScalar(lines, value, "execution_evidence");
+        AddScalar(lines, value, "execution_evidence_reason");
         AddTriageSummary(lines, value);
         AddPrimaryFailureSummaryFromProperty(lines, value, "primary_failure");
         AddNextStepTitle(lines, value);

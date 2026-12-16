@@ -460,6 +460,8 @@ Examples:
   After package restore, regenerate the packet at the new root before --check.
   Regeneration writes local navigation metadata; retain the original ZIP and SHA-256.
   --check rejects missing/zero-byte evidence references, not all invalid payloads.
+  A valid packet can have execution_evidence=inconclusive (empty or plan only).
+  Require observed execution evidence and the original run result in CI.
   Use artifacts verify --sha256 <expected-digest> for original package integrity.
   luotsi replay open --last --artifacts artifacts --dry-run
   luotsi replay summarize --artifacts artifacts/20260518-100000-view

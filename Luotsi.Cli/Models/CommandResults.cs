@@ -534,7 +534,9 @@ public sealed record RunSummaryCheckResult(
     IReadOnlyList<RunSummaryChecklistItemResult> TriageChecklist,
     ReplayOpenPrimaryFailureResult? PrimaryFailure,
     IReadOnlyList<ReplayOpenCommandHintResult> Commands,
-    string? RunSummaryMarkdownPath);
+    string? RunSummaryMarkdownPath,
+    string ExecutionEvidence = "inconclusive",
+    string ExecutionEvidenceReason = "No execution demonstrated.");
 
 public sealed record ReplayScenarioDraftResult(
     string Schema,

@@ -24,6 +24,8 @@ public sealed partial class AppTests
         {
             files.AddFile(Path.Join(root, "screen.PNG"), "private-image");
             files.AddFile(Path.Join(root, "recording.mp4"), "private-video");
+            files.AddFile(Path.Join(root, "animation.gif"), "private-image");
+            files.AddFile(Path.Join(root, "raw.h264"), "private-video");
         }
         if (other)
         {
@@ -43,7 +45,7 @@ public sealed partial class AppTests
             var policy = envelope.RootElement.GetProperty("data").GetProperty("manifest").GetProperty("redaction");
             Assert.Equal("text_only", policy.GetProperty("scope").GetString());
             Assert.Equal("counted", policy.GetProperty("coverage").GetString());
-            Assert.Equal(media ? 2 : 0, policy.GetProperty("unreviewed_media_count").GetInt32());
+            Assert.Equal(media ? 4 : 0, policy.GetProperty("unreviewed_media_count").GetInt32());
             Assert.Equal(other ? 1 : 0, policy.GetProperty("other_uninspected_count").GetInt32());
             Assert.Equal(media || other, policy.TryGetProperty("warning", out _));
             Assert.DoesNotContain("private-", policy.GetRawText(), StringComparison.Ordinal);
@@ -243,16 +245,103 @@ public sealed partial class AppTests
         Assert.True(prepareIndex >= 0 && checkIndex > prepareIndex);
     }
 
-    [Fact]
-    public async Task RunAsync_ReplayPacket_Check_Allows_No_Evidence_Sessions()
+    [Theory]
+    [InlineData("view", "{\"type\":\"view_stats\",\"stats\":{\"decoded_frames\":0}}", "inconclusive")]
+    [InlineData("view", "{\"type\":\"view_stats\",\"stats\":{\"decoded_frames\":1}}", "observed")]
+    [InlineData("inspect", "{\"type\":\"command_result\",\"ok\":false}", "inconclusive")]
+    [InlineData("inspect", "{\"type\":\"screen_snapshot\"}", "observed")]
+    [InlineData("discover", "{\"type\":\"command_result\",\"ok\":true}", "observed")]
+    public async Task RunAsync_ReplayPacket_Check_Uses_Session_Events(string kind, string line, string expected)
     {
+        const string root = "/tmp/events";
         var console = new FakeConsole();
-        var fileSystem = new FakeFileSystem();
-        const string root = "/tmp/empty-run";
-        fileSystem.CreateDirectory(root);
-        var app = new App(new AppDependencies { Console = console, FileSystem = fileSystem });
+        var files = new FakeFileSystem();
+        files.CreateDirectory(root);
+        files.AddFile(Path.Join(root, "session-replay.json"), $$"""
+            {
+              "schema":"luotsi-session-replay.v1","sessionKind":"{{kind}}","sessionId":"test",
+              "startedAt":"2026-01-01T10:00:00Z","endedAt":"2026-01-01T10:01:00Z",
+              "reason":"completed","exitCode":0,"timelineFileName":"session-timeline.jsonl","eventCount":1
+            }
+            """);
+        files.AddFile(Path.Join(root, "session-timeline.jsonl"), line);
+        var app = new App(new AppDependencies { Console = console, FileSystem = files });
         Assert.Equal(0, await app.RunAsync(["replay", "packet", "--artifacts", root]));
         console.OutputLines.Clear();
         Assert.Equal(0, await app.RunAsync(["replay", "packet", "--artifacts", root, "--check"]));
+        using var envelope = console.ParseSingleOutputAsJson();
+        Assert.Equal(expected, envelope.RootElement.GetProperty("data").GetProperty("execution_evidence").GetString());
+    }
+
+    [Theory]
+    [InlineData("empty", "inconclusive", 0)]
+    [InlineData("plan", "inconclusive", 0)]
+    [InlineData("started", "inconclusive", 0)]
+    [InlineData("passed", "observed", 0)]
+    [InlineData("failed", "observed", 1)]
+    [InlineData("stale", "inconclusive", 0)]
+    [InlineData("malformed", "inconclusive", 0)]
+    [InlineData("escape", "inconclusive", 0)]
+    public async Task RunAsync_ReplayPacket_Check_Allows_No_Evidence_Sessions(string input, string expected, int failures)
+    {
+        var console = new FakeConsole();
+        var fileSystem = new FakeFileSystem();
+        const string root = "/tmp/evidence-run";
+        fileSystem.CreateDirectory(root);
+        var timeline = Path.Join(root, "session-timeline.jsonl");
+        if (input == "plan")
+        {
+            fileSystem.AddFile(Path.Join(root, "plan.json"), """{"steps":[{"action":"tap"}]}""");
+        }
+        else if (input == "failed")
+        {
+            SeedReplayCapsuleArtifacts(fileSystem, root);
+        }
+        else if (input != "empty")
+        {
+            fileSystem.AddFile(Path.Join(root, "session-replay.json"), """
+                {
+                  "schema":"luotsi-session-replay.v1","sessionKind":"run","sessionId":"test",
+                  "startedAt":"2026-01-01T10:00:00Z","endedAt":"2026-01-01T10:01:00Z",
+                  "reason":"completed","exitCode":0,"timelineFileName":"session-timeline.jsonl",
+                  "eventCount":2,"eventTypes":["scenario_run_started","scenario_step_passed"]
+                }
+                """);
+            fileSystem.AddFile(timeline, """
+                {"type":"scenario_run_started"}
+                """ + (input == "started" ? "" : "\n" + """{"type":"scenario_step_passed","action":"tap"}"""));
+        }
+
+        var app = new App(new AppDependencies { Console = console, FileSystem = fileSystem });
+        Assert.Equal(0, await app.RunAsync(["replay", "packet", "--artifacts", root]));
+        if (input == "malformed")
+        {
+            fileSystem.AddFile(Path.Join(root, "session-replay.json"), "{");
+        }
+        else if (input == "escape")
+        {
+            var metadata = Path.Join(root, "session-replay.json");
+            fileSystem.AddFile(metadata, (await fileSystem.ReadAllTextAsync(metadata))
+                .Replace("session-timeline.jsonl", "../session-timeline.jsonl", StringComparison.Ordinal));
+        }
+        else if (input == "stale")
+        {
+            fileSystem.AddFile(timeline, """{"type":"scenario_step_failed","action":"tap"}""");
+        }
+
+        console.OutputLines.Clear();
+        string[] check = ["replay", "packet", "--artifacts", root, "--check"];
+        Assert.Equal(0, await app.RunAsync(check));
+        using var envelope = console.ParseSingleOutputAsJson();
+        var data = envelope.RootElement.GetProperty("data");
+        Assert.Equal("valid", data.GetProperty("status").GetString());
+        Assert.Equal(expected, data.GetProperty("execution_evidence").GetString());
+        Assert.Equal(failures, data.GetProperty("failure_count").GetInt32());
+        var reason = data.GetProperty("execution_evidence_reason").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(reason));
+        console.OutputLines.Clear();
+        Assert.Equal(0, await app.RunAsync([.. check, "--human"]));
+        Assert.Contains($"  execution_evidence: {expected}", console.OutputLines);
+        Assert.Contains($"  execution_evidence_reason: {reason}", console.OutputLines);
     }
 }
