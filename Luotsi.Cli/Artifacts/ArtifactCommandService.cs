@@ -885,7 +885,7 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
             }
 
             var extension = Path.GetExtension(file).ToLowerInvariant();
-            if (IsImage(extension) || IsVideo(extension))
+            if (IsImage(extension) || IsVideo(extension) || extension is ".gif" or ".h264")
             {
                 media++;
             }
@@ -895,7 +895,10 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
             }
         }
 
-        return summary with { UnreviewedMediaCount = media, OtherUninspectedCount = other };
+        return summary.TextFileCount == files.Count - media - other &&
+            summary.RedactedFileCount >= 0 && summary.RedactedFileCount <= summary.TextFileCount
+            ? summary with { UnreviewedMediaCount = media, OtherUninspectedCount = other }
+            : summary;
     }
 
     private ArtifactListEntryResult CreateListEntry(string artifactRoot)
@@ -986,9 +989,9 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         target.Contains(Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
         target.Contains(Path.AltDirectorySeparatorChar, StringComparison.Ordinal);
 
-    private static bool IsImage(string extension) => extension is ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp" or ".gif";
+    private static bool IsImage(string extension) => extension is ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp";
 
-    private static bool IsVideo(string extension) => extension is ".mp4" or ".webm" or ".mov" or ".mkv" or ".h264";
+    private static bool IsVideo(string extension) => extension is ".mp4" or ".webm" or ".mov" or ".mkv";
 
     private static bool IsTextLikeArtifact(string path)
     {
@@ -1223,6 +1226,10 @@ internal sealed class ArtifactCommandService(IFileSystem fileSystem, IArtifactFo
         builder.AppendLine($"- Package: `{EscapeMarkdown(result.Package)}`");
         builder.AppendLine($"- Output: `{EscapeMarkdown(result.OutputDirectory)}`");
         builder.AppendLine($"- Share safety: `{EscapeMarkdown(result.ShareSafety)}`");
+        if (result.Manifest.Redaction is { } redaction)
+        {
+            builder.AppendLine($"- Redaction scope: `{redaction.Scope}`");
+        }
         if (result.Manifest.Redaction?.Warning is { } warning)
         {
             builder.AppendLine($"- **Warning** {warning}");

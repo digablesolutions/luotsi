@@ -54,13 +54,15 @@ public sealed partial class AppTests
         Assert.Equal(media || other, readme.Contains("Review before sharing", StringComparison.Ordinal));
         console.OutputLines.Clear();
         Assert.Equal(0, await app.RunAsync([.. verify, "--human"]));
+        Assert.Contains("  scope: text_only", console.OutputLines);
         Assert.Equal(media || other, console.OutputLines.Any(line => line.Contains("Review before sharing", StringComparison.Ordinal)));
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RunAsync_ArtifactsVerify_Distinguishes_Legacy_Coverage_From_Claimed_Zero(bool claimsZero)
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    public async Task RunAsync_ArtifactsVerify_Distinguishes_Legacy_Coverage_From_Claimed_Zero(bool claimsZero, int textCount)
     {
         const string zip = "/tmp/older.zip";
         var files = new FakeFileSystem();
@@ -75,7 +77,7 @@ public sealed partial class AppTests
                 {
                   "schema":"luotsi-artifact-package.v1","run_id":"old","created_at":"2026-01-01T00:00:00Z",
                   "source_file_count":1,"category_counts":{},"recommended_commands":[],"files":["capture.png"],
-                  "redaction":{"mode":"lab-safe","redacted_file_count":0,"text_file_count":0{{counts}}}
+                  "redaction":{"mode":"lab-safe","redacted_file_count":0,"text_file_count":{{textCount}}{{counts}}}
                 }
                 """);
         }
@@ -84,9 +86,10 @@ public sealed partial class AppTests
         Assert.Equal(0, await app.RunAsync(["artifacts", "verify", zip, "--require-lab-safe"]));
         using var envelope = console.ParseSingleOutputAsJson();
         var policy = envelope.RootElement.GetProperty("data").GetProperty("manifest").GetProperty("redaction");
-        Assert.Equal(claimsZero ? "counted" : "unknown", policy.GetProperty("coverage").GetString());
-        Assert.Equal(claimsZero, policy.TryGetProperty("unreviewed_media_count", out var media));
-        if (claimsZero)
+        var counted = claimsZero && textCount == 0;
+        Assert.Equal(counted ? "counted" : "unknown", policy.GetProperty("coverage").GetString());
+        Assert.Equal(counted, policy.TryGetProperty("unreviewed_media_count", out var media));
+        if (counted)
         {
             Assert.Equal(1, media.GetInt32());
         }

@@ -193,6 +193,7 @@ internal sealed class AppCommandHumanFormatter(IConsoleIo console)
         if (value.TryGetProperty("manifest", out var manifest) && manifest.ValueKind == JsonValueKind.Object &&
             manifest.TryGetProperty("redaction", out var redaction) && redaction.ValueKind == JsonValueKind.Object)
         {
+            AddScalar(lines, redaction, "scope");
             AddScalar(lines, redaction, "warning");
         }
         AddScalar(lines, value, "ready");

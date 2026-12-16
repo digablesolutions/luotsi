@@ -43,7 +43,7 @@ Use `luotsi artifacts info <artifact.zip>` to inspect and validate a package man
 | `other_uninspected_count` | integer | no | Other files copied without text redaction, including unknown extensions. |
 | `warning` | string | no | Review reminder for unknown coverage or nonzero counts. |
 
-Check `data.manifest.redaction` in pack previews, pack, verify and intake results. Luotsi derives counts from file names when both fields are present. Treat missing counts on older manifests as unknown. The `--require-lab-safe` gate checks the declared mode only. A matching mode or zero counts cannot certify that an archive is safe to share. Review text for missed secrets and inspect copied content before handing it off.
+Check `data.manifest.redaction` in pack previews, pack, verify and intake results. Luotsi derives counts from file names when both fields are present and the text counts are consistent with the file list. Treat missing counts on older manifests as unknown. The `--require-lab-safe` gate checks the declared mode only. A matching mode or zero counts cannot certify that an archive is safe to share. Review text for missed secrets and inspect copied content before handing it off.
 
 `lab-safe` is conservative and intended for support, CI, and agent handoff. It redacts obvious secrets from text-like entries and copies binary media byte-for-byte; it does not mutate source artifact files.
 
