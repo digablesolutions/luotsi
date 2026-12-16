@@ -9031,7 +9031,7 @@ public sealed partial class AppTests
         {
           "schema": "luotsi-failure-capsule.v1",
           "generatedAt": "{{{startedAt}}}",
-          "path": "{{{runRoot}}}",
+          "path": {{{JsonSerializer.Serialize(runRoot)}}},
           "status": "failed",
           "replayMetadataPath": "session-replay.json",
           "replayTimelinePath": "session-timeline.jsonl",
