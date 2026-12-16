@@ -19,6 +19,7 @@ internal sealed class ArtifactCommandHost(
         var subcommand = options.Arguments.Count > 0 ? options.Arguments[0] : null;
         object data = subcommand?.ToLowerInvariant() switch
         {
+            "prune" => EvidenceRetention.Run(options, started),
             "list" => await ListAsync(options).ConfigureAwait(false),
             "info" => await InfoAsync(options).ConfigureAwait(false),
             "open" => await OpenAsync(options).ConfigureAwait(false),
@@ -26,8 +27,15 @@ internal sealed class ArtifactCommandHost(
             "verify" => await VerifyAsync(options).ConfigureAwait(false),
             "unpack" => await UnpackAsync(options).ConfigureAwait(false),
             "intake" => await IntakeAsync(options).ConfigureAwait(false),
-            _ => throw new UsageException("artifacts command must be one of: list, info, open, pack, verify, unpack, intake.")
+            _ => throw new UsageException("artifacts command must be one of: list, info, open, pack, verify, unpack, intake, prune.")
         };
+
+        if (data is RetentionResult { Status: "interrupted" })
+        {
+            _envelopeWriter.WriteFailure(options.Command, started, data, artifacts.ToData(),
+                new IOException("Cleanup interrupted. Inspect the audit and pending directories before retrying."), "retention_interrupted");
+            return 1;
+        }
 
         _envelopeWriter.WriteSuccess(options.Command!, started, data, artifacts.ToData(), AppCommandConsoleOutputModeResolver.Resolve(options));
         return data is ArtifactVerifyResult { Status: "blocked" } ? 1 : 0;

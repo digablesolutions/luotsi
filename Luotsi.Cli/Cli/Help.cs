@@ -54,6 +54,7 @@ Luotsi help: artifacts
 Usage:
   luotsi <command> --artifacts <directory>
   luotsi artifacts list [--artifacts <directory>] [--limit 20]
+  luotsi artifacts prune <directory> [--days <n>] [--max-bytes <n>] [--dry-run | --apply-plan <digest>]
   luotsi artifacts info (<artifact-root-or-run-id-or-package.zip> | --last [--artifacts <directory>])
   luotsi artifacts open (<artifact-root-or-run-id> | --last [--artifacts <directory>]) [--dry-run]
   luotsi artifacts pack <artifact-root-or-run-id> [--output <file.zip>] [--force] [--dry-run] [--redact lab-safe|off|support] [--approve-media-sha256 <hex>]
@@ -69,6 +70,10 @@ Artifacts:
   hierarchy files so CI uploads are easier to browse.
   artifacts list shows recent artifact roots and their run ids. artifacts open
   refreshes the index if needed and opens the local browser or file manager.
+  artifacts prune previews completed sessions in a private local directory.
+  No automatic expiry. Set --days or --max-bytes and inspect data.inventory.
+  Pin a run with .luotsi-pin. Only --apply-plan with the matching data.plan
+  deletes evidence. Keep originals needed for full replay. JSON output only.
   artifacts info summarizes one artifact root without opening or changing it.
   When the target is a packed artifact zip, it validates the package manifest,
   reports redaction metadata and SHA-256, and suggests unpack/replay/capsule
@@ -914,6 +919,7 @@ Command groups:
 
   Artifact replay and triage
     artifacts list [--artifacts <directory>] [--limit 20]
+    artifacts prune <directory> [--days <n>] [--max-bytes <n>] [--dry-run | --apply-plan <digest>]
     artifacts info (<artifact-root-or-run-id-or-package.zip> | --last [--artifacts <directory>])
     artifacts open (<artifact-root-or-run-id> | --last [--artifacts <directory>]) [--dry-run]
     artifacts pack <artifact-root-or-run-id> [--output <file.zip>] [--force] [--dry-run] [--redact lab-safe|off|support] [--approve-media-sha256 <hex>]

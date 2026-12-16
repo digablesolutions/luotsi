@@ -645,6 +645,8 @@ public sealed partial class AppTests
         Assert.Contains("device_query:", workflow, StringComparison.Ordinal);
         Assert.Contains("scenario_path:", workflow, StringComparison.Ordinal);
         Assert.Contains("ttl_sec:", workflow, StringComparison.Ordinal);
+        Assert.Contains("retention-days: ${{ inputs.retention_days }}", workflow, StringComparison.Ordinal);
+        Assert.Contains("`retention_days`", markdown, StringComparison.Ordinal);
         Assert.Contains("dry_run:", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("claim_wait_sec:", workflow, StringComparison.Ordinal);
         Assert.DoesNotContain("device_pool:", workflow, StringComparison.Ordinal);

@@ -125,6 +125,8 @@ public sealed class CliOptions
     /// </summary>
     public IReadOnlyList<string> Arguments => _arguments;
 
+    internal IEnumerable<string> Keys => _values.Keys;
+
     /// <summary>
     /// Parses command-line arguments.
     /// </summary>

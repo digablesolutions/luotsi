@@ -101,6 +101,11 @@ internal sealed class AppCommandRouteBootstrapper(
             return ArtifactSession.AttachExisting(artifactRoot, _fileSystem, options.Get("poll-artifacts"));
         }
 
+        if (string.Equals(options.Command, "artifacts", StringComparison.OrdinalIgnoreCase) && string.Equals(options.Arguments.FirstOrDefault(), "prune", StringComparison.OrdinalIgnoreCase))
+        {
+            return ArtifactSession.AttachExisting(EvidenceRetention.Root(options), _fileSystem);
+        }
+
         return ArtifactSession.Create(
             options,
             _fileSystem,

@@ -75,16 +75,9 @@ public sealed class PhysicalFileSystem : IFileSystem
         // FileMode.Create can truncate the timeline. Only handle lifetime matters,
         // so disposal after an await can happen on a different thread.
         var fullPath = Path.GetFullPath(path);
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fullPath)));
-        var scope = new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false };
-        var lease = new Mutex(false, $"luotsi-writer-{key}", scope, out var created);
+        var lease = ReserveWriter(fullPath);
         try
         {
-            if (!created)
-            {
-                throw new IOException($"Another Luotsi writer has '{fullPath}' open.");
-            }
-
             return new LiveFileStream(fullPath, options, lease);
         }
         catch
@@ -92,6 +85,16 @@ public sealed class PhysicalFileSystem : IFileSystem
             lease.Dispose();
             throw;
         }
+    }
+
+    internal static Mutex ReserveWriter(string fullPath)
+    {
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fullPath)));
+        var scope = new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false };
+        var lease = new Mutex(false, $"luotsi-writer-{key}", scope, out var created);
+        if (created) return lease;
+        lease.Dispose();
+        throw new IOException($"Another Luotsi writer has '{fullPath}' open.");
     }
 
     private sealed class LiveFileStream(string path, FileStreamOptions options, Mutex lease) : FileStream(path, options)
