@@ -22,7 +22,7 @@
     <PackageReference Include="Microsoft.Extensions.Resilience" Version="11.1.0" />
     <PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="11.0.1" PrivateAssets="all" />
     <PackageReference Include="Polly.Extensions" Version="8.9.1" />
-    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1217.0" />
     <PackageReference Include="Scriban" Version="7.6.1" />
   </ItemGroup>
 

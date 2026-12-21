@@ -45,9 +45,9 @@
       },
       "ppy.SDL3-CS": {
         "type": "Direct",
-        "requested": "[2026.1002.1, )",
-        "resolved": "2026.1002.1",
-        "contentHash": "8E+A+xUJJCTcCQbSgFFYd90HfHoFUGzhx/QlXQ7wxLCkFjTPQZNjW8FvyGII0CgstvogNqFMaAy2plvqmob9mg=="
+        "requested": "[2026.1217.0, )",
+        "resolved": "2026.1217.0",
+        "contentHash": "ogZgfnezomG3iKdpsnxAqZIEWON7PHo1/KQiEjjkA0Ko0Y5/xvtUF5T9oW/TbVrQ8iZotsMJfiWWFHUo7R10XA=="
       },
       "Scriban": {
         "type": "Direct",
@@ -135,33 +135,33 @@
     "net11.0/linux-x64": {
       "ppy.SDL3-CS": {
         "type": "Direct",
-        "requested": "[2026.1002.1, )",
-        "resolved": "2026.1002.1",
-        "contentHash": "8E+A+xUJJCTcCQbSgFFYd90HfHoFUGzhx/QlXQ7wxLCkFjTPQZNjW8FvyGII0CgstvogNqFMaAy2plvqmob9mg=="
+        "requested": "[2026.1217.0, )",
+        "resolved": "2026.1217.0",
+        "contentHash": "ogZgfnezomG3iKdpsnxAqZIEWON7PHo1/KQiEjjkA0Ko0Y5/xvtUF5T9oW/TbVrQ8iZotsMJfiWWFHUo7R10XA=="
       }
     },
     "net11.0/osx-arm64": {
       "ppy.SDL3-CS": {
         "type": "Direct",
-        "requested": "[2026.1002.1, )",
-        "resolved": "2026.1002.1",
-        "contentHash": "8E+A+xUJJCTcCQbSgFFYd90HfHoFUGzhx/QlXQ7wxLCkFjTPQZNjW8FvyGII0CgstvogNqFMaAy2plvqmob9mg=="
+        "requested": "[2026.1217.0, )",
+        "resolved": "2026.1217.0",
+        "contentHash": "ogZgfnezomG3iKdpsnxAqZIEWON7PHo1/KQiEjjkA0Ko0Y5/xvtUF5T9oW/TbVrQ8iZotsMJfiWWFHUo7R10XA=="
       }
     },
     "net11.0/osx-x64": {
       "ppy.SDL3-CS": {
         "type": "Direct",
-        "requested": "[2026.1002.1, )",
-        "resolved": "2026.1002.1",
-        "contentHash": "8E+A+xUJJCTcCQbSgFFYd90HfHoFUGzhx/QlXQ7wxLCkFjTPQZNjW8FvyGII0CgstvogNqFMaAy2plvqmob9mg=="
+        "requested": "[2026.1217.0, )",
+        "resolved": "2026.1217.0",
+        "contentHash": "ogZgfnezomG3iKdpsnxAqZIEWON7PHo1/KQiEjjkA0Ko0Y5/xvtUF5T9oW/TbVrQ8iZotsMJfiWWFHUo7R10XA=="
       }
     },
     "net11.0/win-x64": {
       "ppy.SDL3-CS": {
         "type": "Direct",
-        "requested": "[2026.1002.1, )",
-        "resolved": "2026.1002.1",
-        "contentHash": "8E+A+xUJJCTcCQbSgFFYd90HfHoFUGzhx/QlXQ7wxLCkFjTPQZNjW8FvyGII0CgstvogNqFMaAy2plvqmob9mg=="
+        "requested": "[2026.1217.0, )",
+        "resolved": "2026.1217.0",
+        "contentHash": "ogZgfnezomG3iKdpsnxAqZIEWON7PHo1/KQiEjjkA0Ko0Y5/xvtUF5T9oW/TbVrQ8iZotsMJfiWWFHUo7R10XA=="
       }
     }
   }
