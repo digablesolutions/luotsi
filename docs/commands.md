@@ -4,6 +4,7 @@ All commands run on the host machine and return a single JSON envelope unless no
 
 ```
 luotsi [--device <serial> | --device-query <query>] [--platform android] [--adb <path>] [--adb-timeout-sec <n>] <command> [flags]
+luotsi commands [--family <name>] [--command <name>]
 luotsi quickstart [--device <serial>] [--package <app.id>] [--artifacts <directory>] [--write-json] [--write-markdown]
 luotsi quickstart-verify [--device <serial>] [--package <app.id>] [--artifacts <directory>]
 luotsi --version
@@ -75,6 +76,7 @@ The CLI includes the same flow-oriented summary in `luotsi help quickstart`.
 
 | Command | Description |
 |---|---|
+| `commands [--family <name>] [--command <name>]` | Emit machine-readable command discovery metadata (`luotsi-command-discovery.v1`) from the command registry |
 | `version` | Return Luotsi runtime/install metadata as a JSON envelope |
 | `update [--version <tag>] [--channel stable|prerelease] [--dry-run] [--detach]` | Re-run the release installer for the recorded install root |
 | `devices` | List adb-visible devices |
@@ -396,3 +398,76 @@ Only timestamped direct children ending in `-run`, `-inspect`, `-view` or `-disc
 Review the plan locally. It binds the root, policy, inventory, entry names, sizes and timestamps. Any mismatch requires another preview. It does not authenticate file contents. Applied deletions are permanent. Each apply creates a flushed `.luotsi-prune-*.jsonl` audit under the root containing policy, digest, counts in bytes, stages and operation identifiers with run timestamps and command kinds. It excludes payloads and private filenames. Keep or expire these audit files separately.
 
 Ctrl+C stops between runs. On interruption, check the last audit entry and `data.pending`. If `audit_incomplete` is true, the final record could not be flushed. Deleted bytes count fully removed runs. A hard stop can leave a partially deleted `.luotsi-pending-*` directory. Further applies are blocked until you inspect it, recover remaining evidence to separate storage and move the pending directory out of the root. Preview again before continuing.
+
+---
+
+## Command Inventory (Generated)
+
+Generated from `CommandRegistry` (`luotsi commands`). Device-dependent capability metadata is statically reported as `unknown` (`unknown_until_probed`) until probed against a live device.
+
+<!-- BEGIN GENERATED: COMMAND_INVENTORY -->
+| Command | Family | Effect | Targets Device | Output Shape | Aliases & Subcommands |
+|---|---|---|---|---|---|
+| `luotsi devices` | Device inventory and readiness | `read_only` | yes | `json_envelope` | — |
+| `luotsi lab` | Device inventory and readiness | `read_only` | yes | `json_envelope` | `luotsi lab status`, `luotsi lab doctor`, `luotsi lab plan`, `luotsi lab claim`, `luotsi lab leases`, `luotsi lab queue`, `luotsi lab release`, `luotsi lab extend`, `luotsi lab quarantine`, `luotsi lab quarantines`, `luotsi lab unquarantine`, `luotsi lab inventory list`, `luotsi lab inventory set`, `luotsi lab inventory clear` |
+| `luotsi device-status` | Device inventory and readiness | `read_only` | yes | `json_envelope` | — |
+| `luotsi wait-for-device` | Device inventory and readiness | `read_only` | yes | `json_envelope` | `luotsi device-wait` |
+| `luotsi preflight` | Device inventory and readiness | `read_only` | yes | `json_envelope` | — |
+| `luotsi doctor` | Device inventory and readiness | `read_only` | yes | `json_envelope` | — |
+| `luotsi adb` | ADB server and wireless | `read_only` | yes | `json_envelope` | `luotsi adb server-status`, `luotsi adb version`, `luotsi adb features`, `luotsi adb mdns check`, `luotsi adb wait-for-device`, `luotsi adb device-wait`, `luotsi adb reconnect` |
+| `luotsi wireless` | ADB server and wireless | `high_impact` | yes | `json_envelope` | — |
+| `luotsi wireless-scan` | ADB server and wireless | `read_only` | yes | `json_envelope` | — |
+| `luotsi wireless-pair` | ADB server and wireless | `high_impact` | yes | `json_envelope` | — |
+| `luotsi wireless-connect` | ADB server and wireless | `high_impact` | yes | `json_envelope` | — |
+| `luotsi view` | Live view and profiles | `app_or_device_change` | yes | `human_or_jsonl_stream` | — |
+| `luotsi reconnect` | Live view and profiles | `app_or_device_change` | yes | `human_or_jsonl_stream` | — |
+| `luotsi view-setup` | Live view and profiles | `app_or_device_change` | yes | `json_envelope` | `luotsi view setup` |
+| `luotsi view-doctor` | Live view and profiles | `read_only` | yes | `json_envelope` | — |
+| `luotsi profile-list` | Live view and profiles | `read_only` | no | `json_envelope` | — |
+| `luotsi profile-delete` | Live view and profiles | `app_or_device_change` | no | `json_envelope` | — |
+| `luotsi forward-list` | App and port plumbing | `read_only` | yes | `json_envelope` | — |
+| `luotsi forward` | App and port plumbing | `high_impact` | yes | `json_envelope` | — |
+| `luotsi forward-remove` | App and port plumbing | `high_impact` | yes | `json_envelope` | — |
+| `luotsi reverse-list` | App and port plumbing | `read_only` | yes | `json_envelope` | — |
+| `luotsi reverse` | App and port plumbing | `high_impact` | yes | `json_envelope` | — |
+| `luotsi reverse-remove` | App and port plumbing | `high_impact` | yes | `json_envelope` | — |
+| `luotsi start-app` | App and port plumbing | `app_or_device_change` | yes | `json_envelope` | — |
+| `luotsi start-uri` | App and port plumbing | `high_impact` | yes | `json_envelope` | — |
+| `luotsi force-stop` | App and port plumbing | `high_impact` | yes | `json_envelope` | — |
+| `luotsi clear` | App and port plumbing | `high_impact` | yes | `json_envelope` | `luotsi clear-app` |
+| `luotsi wait-for-activity` | App and port plumbing | `read_only` | yes | `json_envelope` | — |
+| `luotsi wait-for-not-activity` | App and port plumbing | `read_only` | yes | `json_envelope` | — |
+| `luotsi is-app-installed` | App and port plumbing | `read_only` | yes | `json_envelope` | — |
+| `luotsi list-installed-packages` | App and port plumbing | `read_only` | yes | `json_envelope` | — |
+| `luotsi grant-permission` | App and port plumbing | `high_impact` | yes | `json_envelope` | — |
+| `luotsi revoke-permission` | App and port plumbing | `high_impact` | yes | `json_envelope` | — |
+| `luotsi screen-state` | Inspect, interact, and capture | `read_only` | yes | `json_envelope` | — |
+| `luotsi inspect` | Inspect, interact, and capture | `app_or_device_change` | yes | `jsonl_session` | — |
+| `luotsi discover` | Inspect, interact, and capture | `app_or_device_change` | yes | `json_envelope` | — |
+| `luotsi telemetry-tail` | Inspect, interact, and capture | `read_only` | yes | `json_envelope` | — |
+| `luotsi telemetry-watch` | Inspect, interact, and capture | `read_only` | yes | `json_envelope` | — |
+| `luotsi wait-step` | Inspect, interact, and capture | `read_only` | yes | `json_envelope` | — |
+| `luotsi wait-action-ready` | Inspect, interact, and capture | `read_only` | yes | `json_envelope` | — |
+| `luotsi wait-visible` | Inspect, interact, and capture | `read_only` | yes | `json_envelope` | — |
+| `luotsi tap-text` | Inspect, interact, and capture | `app_or_device_change` | yes | `json_envelope` | — |
+| `luotsi tap` | Inspect, interact, and capture | `app_or_device_change` | yes | `json_envelope` | — |
+| `luotsi type-text` | Inspect, interact, and capture | `high_impact` | yes | `json_envelope` | — |
+| `luotsi keyevent` | Inspect, interact, and capture | `app_or_device_change` | yes | `json_envelope` | — |
+| `luotsi logcat` | Inspect, interact, and capture | `read_only` | yes | `json_envelope` | — |
+| `luotsi wait-log` | Inspect, interact, and capture | `read_only` | yes | `json_envelope` | — |
+| `luotsi record` | Inspect, interact, and capture | `app_or_device_change` | yes | `json_envelope` | — |
+| `luotsi artifacts` | Artifact replay and triage | `read_only` | no | `json_envelope` | `luotsi artifacts list`, `luotsi artifacts prune`, `luotsi artifacts info`, `luotsi artifacts open`, `luotsi artifacts pack`, `luotsi artifacts verify`, `luotsi artifacts unpack`, `luotsi artifacts intake` |
+| `luotsi replay` | Artifact replay and triage | `read_only` | no | `json_envelope_or_raw` | `luotsi replay demo`, `luotsi replay open`, `luotsi replay packet`, `luotsi replay triage`, `luotsi replay summarize`, `luotsi replay capsule`, `luotsi replay timeline`, `luotsi replay scrub`, `luotsi replay graph`, `luotsi replay cluster`, `luotsi replay scenario-draft`, `luotsi replay draft-scenario`, `luotsi replay search` |
+| `luotsi commands` | Install and update | `read_only` | no | `json_envelope` | — |
+| `luotsi help` | Install and update | `read_only` | no | `text` | — |
+| `luotsi quickstart` | Install and update | `read_only` | no | `json_envelope` | — |
+| `luotsi quickstart-verify` | Install and update | `read_only` | no | `json_envelope` | — |
+| `luotsi version` | Install and update | `read_only` | no | `json_envelope` | — |
+| `luotsi update` | Install and update | `high_impact` | no | `json_envelope` | — |
+| `luotsi journey-intake` | Scenarios and CI reports | `read_only` | no | `json_envelope` | `luotsi journey-intake init`, `luotsi journey-intake validate`, `luotsi journey-intake draft-scenario` |
+| `luotsi scenario-init` | Scenarios and CI reports | `app_or_device_change` | no | `json_envelope` | — |
+| `luotsi scenario-list` | Scenarios and CI reports | `read_only` | no | `json_envelope` | — |
+| `luotsi scenario-validate` | Scenarios and CI reports | `read_only` | no | `json_envelope` | — |
+| `luotsi scenario-explain` | Scenarios and CI reports | `read_only` | no | `json_envelope` | — |
+| `luotsi run` | Scenarios and CI reports | `app_or_device_change` | yes | `json_envelope` | — |
+<!-- END GENERATED: COMMAND_INVENTORY -->

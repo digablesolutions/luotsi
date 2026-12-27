@@ -36,4 +36,5 @@ public static class ResultSchemas
     public const string DiscoveryResult = "luotsi-discovery-result.v1";
     public const string DiscoveryMap = "luotsi-discovery-map.v1";
     public const string DiscoveryEvent = "luotsi-discovery-event.v1";
+    public const string CommandDiscovery = "luotsi-command-discovery.v1";
 }

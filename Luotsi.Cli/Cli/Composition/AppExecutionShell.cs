@@ -1,5 +1,6 @@
 using Luotsi.Cli.Artifacts;
 using Luotsi.Cli.Cli.Envelope;
+using Luotsi.Cli.Cli.Registry;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Infrastructure.Contracts;
 using Luotsi.Cli.Models;
@@ -43,11 +44,7 @@ internal sealed class AppExecutionShell(
 
         try
         {
-            if (ShouldValidateCommandEnvelopeOutput(options.Command))
-            {
-                _ = AppCommandConsoleOutputModeResolver.Resolve(options);
-            }
-
+            CommandRegistryValidator.ValidateRuntime(options);
             return await dispatchAsync(context).ConfigureAwait(false);
         }
         catch (UsageException ex)
@@ -78,11 +75,6 @@ internal sealed class AppExecutionShell(
         _console.WriteErrorLine(text);
         return 0;
     }
-
-    private static bool ShouldValidateCommandEnvelopeOutput(string? command) =>
-        !string.Equals(command, "view", StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(command, "reconnect", StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(command, "inspect", StringComparison.OrdinalIgnoreCase);
 }
 
 internal sealed class AppExecutionContext(DateTimeOffset started, CliOptions options)

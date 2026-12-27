@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Luotsi.Cli.Cli.Registry;
 using Luotsi.Cli.Errors;
 
 namespace Luotsi.Cli.Cli;
@@ -12,100 +13,13 @@ public sealed class CliOptions
     private const string ViewSetupCommand = "view-setup";
     private const string ViewSetupAlias = "setup";
 
-    private static readonly FrozenSet<string> KnownCommands =
-    new[]
-    {
-        "adb",
-        "artifacts",
-        "help",
-        "quickstart",
-        "quickstart-verify",
-        "version",
-        "update",
-        "devices",
-        "device-status",
-        "device-wait",
-        "preflight",
-        "doctor",
-        "screen-state",
-        "inspect",
-        "discover",
-        "view",
-        "reconnect",
-        "view-doctor",
-        "view-setup",
-        "profile-list",
-        "profile-delete",
-        "scenario-init",
-        "scenario-list",
-        "scenario-validate",
-        "scenario-explain",
-        "wireless",
-        "wireless-scan",
-        "wireless-pair",
-        "wireless-connect",
-        "forward-list",
-        "forward",
-        "forward-remove",
-        "reverse-list",
-        "reverse",
-        "reverse-remove",
-        "start-app",
-        "start-uri",
-        "force-stop",
-        "clear",
-        "clear-app",
-        "wait-for-activity",
-        "wait-for-not-activity",
-        "is-app-installed",
-        "list-installed-packages",
-        "grant-permission",
-        "revoke-permission",
-        "replay",
-        "telemetry-tail",
-        "telemetry-watch",
-        "wait-for-device",
-        "wait-step",
-        "wait-action-ready",
-        "tap",
-        "tap-text",
-        "wait-visible",
-        "type-text",
-        "keyevent",
-        "journey-intake",
-        "lab",
-        "logcat",
-        "wait-log",
-        "record",
-        "run"
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> KnownCommands = CommandRegistry.TopLevelCommandTokens;
 
     public static IReadOnlyCollection<string> KnownCommandNames => KnownCommands;
 
-    private static readonly FrozenSet<string> KnownFlagOptions =
-    new[]
-    {
-        "always-on-top",
-        "detach",
-        "defaults",
-        "dry-run",
-        "fix",
-        "force",
-        "h",
-        "headless",
-        "human",
-        "help",
-        "json",
-        "last",
-        "no-start",
-        "overlay-screen-state",
-        "overlay-telemetry",
-        "no-require-device-ready",
-        "quiet",
-        "read-only",
-        "validate",
-        "validate-only"
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> KnownFlagOptions = CommandRegistry.KnownFlagOptionKeys;
+
+    internal static IReadOnlyCollection<string> KnownFlagOptionNames => KnownFlagOptions;
 
     private readonly Dictionary<string, string?> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _arguments = [];
@@ -153,7 +67,7 @@ public sealed class CliOptions
 
             var key = token.TrimStart('-');
             var value = "true";
-            if (!KnownFlagOptions.Contains(key) && i + 1 < args.Length && !args[i + 1].StartsWith("-", StringComparison.Ordinal))
+            if (!KnownFlagOptions.Contains(key) && i + 1 < args.Length && IsOptionValueToken(args[i + 1]))
             {
                 value = args[++i];
             }
@@ -172,7 +86,7 @@ public sealed class CliOptions
             if (token.StartsWith("-", StringComparison.Ordinal))
             {
                 var key = token.TrimStart('-');
-                if (!KnownFlagOptions.Contains(key) && i + 1 < args.Length && !args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                if (!KnownFlagOptions.Contains(key) && i + 1 < args.Length && IsOptionValueToken(args[i + 1]))
                 {
                     i++;
                 }
@@ -203,7 +117,7 @@ public sealed class CliOptions
             if (token.StartsWith("-", StringComparison.Ordinal))
             {
                 var key = token.TrimStart('-');
-                if (!KnownFlagOptions.Contains(key) && i + 1 < args.Length && !args[i + 1].StartsWith("-", StringComparison.Ordinal))
+                if (!KnownFlagOptions.Contains(key) && i + 1 < args.Length && IsOptionValueToken(args[i + 1]))
                 {
                     i++;
                 }
@@ -223,6 +137,14 @@ public sealed class CliOptions
         normalizedArgumentIndex = -1;
         return false;
     }
+
+    private static bool IsOptionValueToken(string token) =>
+        !token.StartsWith("-", StringComparison.Ordinal) || IsNumericLiteral(token);
+
+    private static bool IsNumericLiteral(string token) =>
+        token.Length >= 2
+        && token[0] == '-'
+        && (char.IsAsciiDigit(token[1]) || (token[1] == '.' && token.Length >= 3 && char.IsAsciiDigit(token[2])));
 
     /// <summary>
     /// Gets an optional option value.

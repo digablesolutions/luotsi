@@ -1,6 +1,7 @@
 using Luotsi.Cli.Artifacts;
 using Luotsi.Cli.Cli.Discovery;
 using Luotsi.Cli.Cli.JourneyIntake;
+using Luotsi.Cli.Cli.Registry;
 using Luotsi.Cli.Cli.View;
 using Luotsi.Cli.Cli.Update;
 using Luotsi.Cli.Errors;
@@ -43,6 +44,7 @@ internal sealed class AppCommandDispatcher(
 
         return options.Command switch
         {
+            "commands" => false,
             "scenario-list" => false,
             "scenario-init" => false,
             "scenario-validate" => false,
@@ -65,6 +67,7 @@ internal sealed class AppCommandDispatcher(
 
         return command switch
         {
+            "commands" => CommandRegistryRenderer.BuildDiscoveryResult(options.Get("family"), options.Get("command")),
             "adb" => await AdbSubcommandDispatcher.ExecuteAsync(options, RequireAdbCommandHost(runner, command)).ConfigureAwait(false),
             "quickstart" => await QuickstartCommand.RunAsync(options, artifacts).ConfigureAwait(false),
             "quickstart-verify" => await QuickstartCommand.VerifyAsync(options, artifacts).ConfigureAwait(false),
