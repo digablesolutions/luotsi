@@ -1,3 +1,5 @@
+using Luotsi.Cli.Cli.Registry;
+
 namespace Luotsi.Cli.Cli;
 
 /// <summary>
@@ -753,6 +755,22 @@ Failure modes:
   If startup fails, Luotsi tries to print one actionable next command such as
   view setup, view-doctor --fix, or choosing another decoder/capture backend.
 """,
+        ["commands"] = """
+Luotsi help: commands
+
+Usage:
+  luotsi commands [--family <name>] [--command <name>]
+
+Examples:
+  luotsi commands
+  luotsi commands --family replay
+  luotsi commands --command inspect
+
+Notes:
+  Returns machine-readable discovery metadata from the single declarative command
+  registry, including command families, aliases, options, effect classes, output
+  shapes, and static device capability placeholders (`unknown` until probed).
+""",
         ["wireless"] = """
 Luotsi help: wireless
 
@@ -786,7 +804,11 @@ Notes:
     /// <summary>
     /// Gets command-line help.
     /// </summary>
-    public const string Text = """
+    public static readonly string Text = BuildHelpText();
+
+    private static string BuildHelpText()
+    {
+        const string header = """
       __                 __        _
      / /   __  __ ____  / /_ _____(_)
     / /   / / / // __ \/ __// ___/ /
@@ -831,7 +853,7 @@ Workflow index:
 
 Help topics:
   quickstart | output | lab | view | inspect | discover | scenario | run | artifacts
-  replay | adb | wireless | ports | app | update
+  replay | adb | wireless | ports | app | update | commands
 
 From source:
   .\scripts\luotsi.ps1 <command> [options]
@@ -840,119 +862,10 @@ From source:
 
 Command groups:
 
-  Device inventory and readiness
-    devices
-    lab status [--device-query <query>] [--device-pool <pool>] [--require-capabilities <csv>]
-    lab doctor [--device-query <query>] [--fix] [--device-pool <pool>] [--require-capabilities <csv>]
-    lab plan [--device-query <query>] [--device-pool <pool>] [--require-capabilities <csv>]
-    lab claim [--device-query <query>] [--owner <name>] [--ttl-sec 3600] [--claim-wait-sec 60] [--device-pool <pool>] [--require-capabilities <csv>]
-    lab leases
-    lab queue
-    lab release (--lease <lease-id> | --serial <adb serial>)
-    lab extend (--lease <lease-id> | --serial <adb serial>) [--ttl-sec 3600]
-    lab quarantine [--device-query <query>] --reason <text> [--owner <name>]
-    lab quarantines
-    lab unquarantine --serial <adb serial>
-    lab inventory list
-    lab inventory set (--serial <adb serial> | --device-query <query>) [--pool <pool>] [--capabilities <csv>] [--owner <name>]
-    lab inventory clear --serial <adb serial>
-    device-status [--device <adb serial> | --device-query <query>]
-    wait-for-device [--timeout-sec 15]
-    device-wait [--timeout-sec 15]
-    preflight [--package <app.id>]
-    doctor [--device <adb serial> | --device-query <query>] [--package <app.id>] [--profile <name>] [--preset safe|balanced|high-quality|low-latency] [--defaults] [--read-only] [--decoder ffmpeg|wmf] [--capture-backend auto|screenrecord|mediaprojection] [--record <file>] [--fix]
+""";
 
-  ADB server and wireless
-    adb server-status
-    adb version
-    adb features
-    adb mdns check
-    adb reconnect [offline|device]
-    wireless --device <usb serial> [--host <ip-or-host>] [--port 5555]
-    wireless-scan
-    wireless-pair (--endpoint <host:port> | --service <mdns-service>) --code <pairing-code>
-    wireless-connect [--endpoint <host:port> | --service <mdns-service>] [--save-profile <name>]
+        const string footer = """
 
-  Live view and profiles
-    view (--device <adb serial> | --join-share <host:port> | --last) [--profile <name>] [--save-profile <name>] [--share-bind <host:port>] [--preset safe|balanced|high-quality|low-latency] [--defaults] [--read-only] [--always-on-top] [--codec h264|h265] [--decoder ffmpeg|wmf] [--capture-backend auto|screenrecord|mediaprojection] [--headless] [--record <file>] [--stats-interval-ms <ms>] [--renderer-stats-interval-ms <ms>] [-o|--output human|json|jsonl] [--json] [--quiet]
-    reconnect [--profile <name>] [--device <adb serial> | --join-share <host:port>] [--save-profile <name>] [--share-bind <host:port>] [--preset safe|balanced|high-quality|low-latency] [--defaults] [--read-only] [--always-on-top] [--codec h264|h265] [--decoder ffmpeg|wmf] [--capture-backend auto|screenrecord|mediaprojection] [--headless] [--record <file>] [--stats-interval-ms <ms>] [--renderer-stats-interval-ms <ms>] [-o|--output human|json|jsonl] [--json] [--quiet]
-    view setup --device <adb serial> [--profile <name>] [--preset safe|balanced|high-quality|low-latency] [--defaults] [--decoder ffmpeg|wmf] [--capture-backend auto|screenrecord|mediaprojection] [--dry-run]
-    view-setup --device <adb serial> [--profile <name>] [--preset safe|balanced|high-quality|low-latency] [--defaults] [--decoder ffmpeg|wmf] [--capture-backend auto|screenrecord|mediaprojection] [--dry-run]
-    view-doctor --device <adb serial> [--profile <name>] [--preset safe|balanced|high-quality|low-latency] [--defaults] [--read-only] [--decoder ffmpeg|wmf] [--capture-backend auto|screenrecord|mediaprojection] [--record <file>] [--fix]
-    profile-list
-    profile-delete --name <profile>
-
-  App and port plumbing
-    forward-list
-    forward --local <adb-endpoint> --remote <adb-endpoint> [--no-rebind]
-    forward-remove --local <adb-endpoint>
-    reverse-list
-    reverse --remote <adb-endpoint> --local <adb-endpoint> [--no-rebind]
-    reverse-remove --remote <adb-endpoint>
-    start-app --package <app.id> [--activity <activity>] [--wait]
-    start-uri --uri <uri> [--package <app.id>] [--activity <activity>] [--action android.intent.action.VIEW] [--wait]
-    force-stop --package <app.id>
-    clear --package <app.id> (alias: clear-app)
-    is-app-installed --package <app.id>
-    list-installed-packages [--third-party]
-    grant-permission --package <app.id> --permission <permission>
-    revoke-permission --package <app.id> --permission <permission>
-
-  Inspect, interact, and capture
-    screen-state
-    inspect
-    discover --package <app.id> [--activity <activity>] [--budget 5m] [--max-actions 25] [--max-depth 2] [--allow-text <patterns>] [--deny-text <patterns>]
-    telemetry-tail [--tail 200]
-    telemetry-watch [--timeout-sec 15]
-    wait-step --step <STEP_NAME> [--timeout-sec 15]
-    wait-action-ready --action <name> [--step <STEP_NAME>] [--timeout-sec 15]
-    wait-visible --text <label> [--timeout-sec 15]
-    wait-for-activity --activity <activity-or-pattern> [--timeout-sec 15]
-    wait-for-not-activity --activity <activity-or-pattern> [--timeout-sec 15]
-    tap-text --text <label> [--timeout-sec 15]
-    tap --x <px> --y <px>
-    type-text --text <value>
-    keyevent --code <code>
-    logcat [--tail 200]
-    wait-log --contains <text> [--timeout-sec 15]
-    record --output <file.mp4> [--time-limit-sec 30]
-
-  Artifact replay and triage
-    artifacts list [--artifacts <directory>] [--limit 20]
-    artifacts prune <directory> [--days <n>] [--max-bytes <n>] [--dry-run | --apply-plan <digest>]
-    artifacts info (<artifact-root-or-run-id-or-package.zip> | --last [--artifacts <directory>])
-    artifacts open (<artifact-root-or-run-id> | --last [--artifacts <directory>]) [--dry-run]
-    artifacts pack <artifact-root-or-run-id> [--output <file.zip>] [--force] [--dry-run] [--redact lab-safe|off|support] [--approve-media-sha256 <hex>]
-    artifacts verify <artifact.zip> [--output <directory>] [--require-lab-safe] [--sha256 <digest>]
-    artifacts unpack <artifact.zip> [--output <directory>] [--force] [--dry-run] [--require-lab-safe] [--sha256 <digest>]
-    artifacts intake <artifact.zip> [--output <directory>] [--force] [--dry-run] [--require-lab-safe] [--sha256 <digest>] [--write-json] [--write-readme] [--open]
-    replay summarize --artifacts <artifact-root> [--format json|jsonl]
-    replay capsule --artifacts <artifact-root> [--write-readme] [--write-json]
-    replay timeline --artifacts <artifact-root> [--failures] [--type <event-type>] [--contains <text>] [--since <timestamp>] [--until <timestamp>] [--context <n>] [--limit 200] [--format json|jsonl] [--write-json] [--write-jsonl] [--write-markdown]
-    replay scrub --artifacts <artifact-root> [--failures] [--source-path <timeline-path>] [--sequence <n>] [--context <n>] [--write-json] [--write-markdown]
-    replay graph --artifacts <artifact-root> [--failed] [--node-kind <kind>] [--edge-kind <kind>] [--action <text>] [--selector <text>] [--contains <text>] [--insight <kind>] [--severity info|warning|error] [--evidence <kind>] [--fact <text>] [--node <id> --depth 1] [--limit 200] [--format json|jsonl] [--write-json] [--write-jsonl] [--write-markdown]
-    replay cluster --artifacts <artifact-root> [--write-json] [--write-markdown]
-    replay packet (--artifacts <artifact-root> | --last [--artifacts <directory>]) [--check]
-    replay open (--artifacts <artifact-root> | --last [--artifacts <directory>]) [--dry-run] [--write-json] [--write-markdown]
-    replay scenario-draft --artifacts <artifact-root> [--output <scenario.json>|--file <scenario.json>] [--name <name>] [--validate] [--write-json] [--write-markdown]
-    replay search --artifacts <artifact-root> --contains <text> [--limit 50]
-
-  Install and update
-    quickstart [--device <adb serial>] [--package <app.id>] [--artifacts <directory>] [--write-json] [--write-markdown]
-    quickstart-verify [--device <adb serial>] [--package <app.id>] [--artifacts <directory>]
-    version
-    update [--version <tag>] [--channel stable|prerelease] [--dry-run] [--detach]
-
-  Scenarios and CI reports
-    journey-intake init [--output <journey-intake.json>] [--name <name>] [--package <app.id>] [--activity <activity>] [--device <serial>] [--device-query <query>] [--scenario <scenario.json>] [--artifacts <directory>] [--run-artifacts <directory>] [--write-markdown] [--force]
-    journey-intake validate --file <journey-intake.json>
-    journey-intake draft-scenario --file <journey-intake.json> --output <scenario.json> [--force]
-    scenario-init [--file <scenario.json>] [--name <name>] [--package <app.id>] [--activity <activity>] [--width <px>] [--height <px>] [--orientation <name>] [--force]
-    scenario-list --path <scenario-file-or-directory-or-glob> [--include-tag <tag>] [--exclude-tag <tag>] [--name <text>] [--action <action>]
-    scenario-validate (--file <scenario.json> | --path <scenario-file-or-directory-or-glob>) [--events-jsonl <file>] [--report-json <file>] [--report-junit <file>]
-    scenario-explain --file <scenario.json>
-    run --file <scenario.json> [--validate-only] [--claim-device] [--owner <name>] [--ttl-sec 3600] [--claim-wait-sec 60] [--device-pool <pool>] [--require-capabilities <csv>] [--no-require-device-ready] [--device-ready-timeout-sec 15] [--package <app.id>] [--ci-policy off|advisory|enforced] [--device-health-window-days 30] [--retry-budget 2] [--pass-threshold 2] [--events-jsonl <file>] [--report-json <file>] [--report-junit <file>] [--capture-on failure|never] [--attach-artifacts never|on-failure|always] [--progress auto|line|plain|quiet|jsonl] [--output-dir <directory>]
-    run --path <scenario-file-or-directory-or-glob> [--dry-run|--validate-only] [--claim-device] [--owner <name>] [--ttl-sec 3600] [--claim-wait-sec 60] [--device-pool <pool>] [--require-capabilities <csv>] [--no-require-device-ready] [--device-ready-timeout-sec 15] [--package <app.id>] [--ci-policy off|advisory|enforced] [--device-health-window-days 30] [--retry-budget 2] [--pass-threshold 2] [--events-jsonl <file>] [--report-json <file>] [--report-junit <file>] [--capture-on failure|never] [--attach-artifacts never|on-failure|always] [--progress auto|line|plain|quiet|jsonl] [--output-dir <directory>] [--include-tag <tag>] [--exclude-tag <tag>] [--name <text>] [--action <action>] [--shard-count <n> --shard-index <zero-based>] [--shard-strategy index|hash]
 
 Common options:
   --device <adb serial>
@@ -978,6 +891,9 @@ Design:
   Luotsi is intentionally host-side and cross-platform. The v1 implementation
   stays on boring ADB commands so it is easy for agents and CI to run.
 """;
+
+        return header + CommandRegistryRenderer.RenderHelpCommandGroups() + footer;
+    }
 
     /// <summary>
     /// Gets a command help topic, or root help when the topic is unknown.
