@@ -1,0 +1,754 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://digablesolutions.github.io/luotsi/schemas/luotsi-view-event.v1.schema.json",
+  "title": "Luotsi View Session Event (v1)",
+  "description": "Schema for one JSONL line emitted by `luotsi view` / `luotsi reconnect` across all SessionEventTypes.View event types.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "type",
+    "session_id"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "view_started",
+        "view_startup_phase",
+        "view_diagnostic",
+        "view_stats",
+        "view_share_started",
+        "view_share_client_connected",
+        "view_share_client_disconnected",
+        "view_reconnected",
+        "view_capture_backend_fallback",
+        "view_ended",
+        "view_error",
+        "view_recording_started",
+        "view_recording_stopped",
+        "view_clipboard_pasted",
+        "view_interaction_failed",
+        "view_device_switch_requested",
+        "view_screenshot_captured",
+        "view_reconnect_requested",
+        "view_artifacts_opened",
+        "view_stream_paused",
+        "view_stream_resumed",
+        "view_package_installed",
+        "view_file_pushed",
+        "view_file_pulled",
+        "view_key_command_sent",
+        "view_device_shelf",
+        "view_input_blocked"
+      ]
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reconnected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string"
+    },
+    "phase": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "detail": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "recommendation": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "next_command": {
+      "type": "string"
+    },
+    "device": {
+      "type": "string"
+    },
+    "preset": {
+      "type": "string"
+    },
+    "decoder": {
+      "type": "string"
+    },
+    "codec": {
+      "type": "string"
+    },
+    "backend": {
+      "type": "string"
+    },
+    "capture_backend": {
+      "type": "string"
+    },
+    "requested_capture_backend": {
+      "type": "string"
+    },
+    "failed_capture_backend": {
+      "type": "string"
+    },
+    "fallback_capture_backend": {
+      "type": "string"
+    },
+    "headless": {
+      "type": "boolean"
+    },
+    "record_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "max_size": {
+      "type": "integer"
+    },
+    "max_fps": {
+      "type": "integer"
+    },
+    "video_bit_rate": {
+      "type": "string"
+    },
+    "read_only": {
+      "type": "boolean"
+    },
+    "stats_interval_ms": {
+      "type": "integer"
+    },
+    "renderer_stats_interval_ms": {
+      "type": "integer"
+    },
+    "overlay_screen_state": {
+      "type": "boolean"
+    },
+    "overlay_telemetry": {
+      "type": "boolean"
+    },
+    "connection": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "decoded_frames",
+        "presented_frames",
+        "dropped_frames",
+        "decode_fps",
+        "present_fps",
+        "end_to_end_latency_ms"
+      ],
+      "properties": {
+        "decoded_frames": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "presented_frames": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dropped_frames": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "decode_fps": {
+          "type": "number"
+        },
+        "present_fps": {
+          "type": "number"
+        },
+        "end_to_end_latency_ms": {
+          "type": "integer"
+        }
+      }
+    },
+    "endpoint": {
+      "type": "string"
+    },
+    "remote_endpoint": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "observer_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "error": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/view_error_info"
+        }
+      ]
+    },
+    "length": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "request_type": {
+      "type": "string"
+    },
+    "exception_type": {
+      "type": "string"
+    },
+    "from_device": {
+      "type": "string"
+    },
+    "to_device": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "file": {
+      "type": "string"
+    },
+    "artifact_root": {
+      "type": "string"
+    },
+    "package_path": {
+      "type": "string"
+    },
+    "local_path": {
+      "type": "string"
+    },
+    "remote_path": {
+      "type": "string"
+    },
+    "command": {
+      "type": "string"
+    },
+    "code": {
+      "type": "string"
+    },
+    "active_device": {
+      "type": "string"
+    },
+    "devices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "started_at"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_startup_phase"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "phase",
+          "status",
+          "summary"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_diagnostic"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "category",
+          "message"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_stats"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "observed_at",
+          "stats"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "view_share_started",
+              "view_share_client_connected",
+              "view_share_client_disconnected"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "endpoint",
+          "observer_count"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_reconnected"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "reconnected_at",
+          "device",
+          "capture_backend",
+          "requested_capture_backend",
+          "connection"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_capture_backend_fallback"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "requested_capture_backend",
+          "failed_capture_backend",
+          "fallback_capture_backend",
+          "reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_ended"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "ended_at",
+          "reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_error"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/$defs/view_error_info"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_recording_started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "record_path",
+          "source"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_recording_stopped"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_clipboard_pasted"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "length"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_interaction_failed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "request_type",
+          "exception_type",
+          "message"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_device_switch_requested"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "from_device",
+          "to_device"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_screenshot_captured"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "label",
+          "file"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_reconnect_requested"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "device",
+          "source"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_artifacts_opened"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "artifact_root"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "view_stream_paused",
+              "view_stream_resumed"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "device"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_package_installed"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "package_path"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "view_file_pushed",
+              "view_file_pulled"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "local_path",
+          "remote_path"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_key_command_sent"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "command",
+          "code"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_device_shelf"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "observed_at",
+          "active_device",
+          "devices"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view_input_blocked"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "occurred_at",
+          "request_type",
+          "reason"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "view_error_info": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "category",
+        "message"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

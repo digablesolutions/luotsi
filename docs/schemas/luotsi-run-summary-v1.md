@@ -1,5 +1,11 @@
 # `luotsi-run-summary.v1`
 
+Machine-readable JSON Schemas (Draft 2020-12):
+- Persisted `camelCase` packet (`run-summary.json`): [luotsi-run-summary.v1.schema.json](luotsi-run-summary.v1.schema.json)
+- `snake_case` `luotsi replay packet` command-envelope `data`: [luotsi-run-summary-envelope.v1.schema.json](luotsi-run-summary-envelope.v1.schema.json)
+- `snake_case` `luotsi replay packet --check` command-envelope `data` (`luotsi-run-summary-check.v1`): [luotsi-run-summary-check.v1.schema.json](luotsi-run-summary-check.v1.schema.json)
+- Full schema inventory & versioning policy: [README.md](README.md)
+
 `run-summary.json` is the durable investigation packet for one Luotsi artifact
 root. It is written by `luotsi replay packet --artifacts <artifact-root>` and
 by `luotsi replay open --write-json --write-markdown`. Use it as the first file

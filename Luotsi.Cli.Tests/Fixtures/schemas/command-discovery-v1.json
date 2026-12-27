@@ -1,0 +1,126 @@
+{
+  "schema": "luotsi-command-discovery.v1",
+  "registry_version": "1.0",
+  "command_count": 2,
+  "coverage": {
+    "top_level_command_count": 2,
+    "alias_count": 1,
+    "subcommand_count": 1,
+    "option_count": 3,
+    "device_targeting_command_count": 1
+  },
+  "family_filter": null,
+  "command_filter": null,
+  "future_discovery_field": "v1-additive",
+  "commands": [
+    {
+      "name": "commands",
+      "aliases": [],
+      "family": "Discovery & Help",
+      "family_id": "discovery_help",
+      "summary": "Emit machine-readable command registry metadata.",
+      "effect_class": "read_only",
+      "targets_device": false,
+      "requires_device": false,
+      "side_effects": [],
+      "output_shape": "json_envelope",
+      "supported_output_modes": [
+        "json",
+        "human",
+        "quiet"
+      ],
+      "device_capabilities": {
+        "capability_status": "unknown_until_probed",
+        "screen_state": "unknown",
+        "media_projection": "unknown",
+        "ui_hierarchy": "unknown"
+      },
+      "version": "1.0",
+      "positional_args": [],
+      "options": [
+        {
+          "name": "family",
+          "short_alias": null,
+          "value_placeholder": "<family>",
+          "is_flag": false,
+          "required": false,
+          "description": "Filter by command family.",
+          "default_value": null
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "name": "adb",
+      "aliases": [
+        "adb-probe"
+      ],
+      "family": "Device & ADB Diagnostics",
+      "family_id": "device_diagnostics",
+      "summary": "Run explicit ADB diagnostic probes.",
+      "effect_class": "read_only",
+      "targets_device": true,
+      "requires_device": true,
+      "side_effects": [],
+      "output_shape": "json_envelope",
+      "supported_output_modes": [
+        "json",
+        "human",
+        "quiet"
+      ],
+      "device_capabilities": {
+        "capability_status": "unknown_until_probed",
+        "screen_state": "unknown",
+        "media_projection": "unknown",
+        "ui_hierarchy": "unknown"
+      },
+      "version": "1.0",
+      "positional_args": [
+        {
+          "name": "subcommand",
+          "required": true,
+          "description": "ADB probe subcommand."
+        }
+      ],
+      "options": [
+        {
+          "name": "device",
+          "short_alias": "d",
+          "value_placeholder": "<serial>",
+          "is_flag": false,
+          "required": false,
+          "description": "Target device serial.",
+          "default_value": null
+        }
+      ],
+      "subcommands": [
+        {
+          "name": "wait-for-device",
+          "aliases": [
+            "device-wait"
+          ],
+          "summary": "Wait for ADB device readiness.",
+          "effect_class": "read_only",
+          "targets_device": true,
+          "side_effects": [],
+          "output_shape": "json_envelope",
+          "supported_output_modes": [
+            "json",
+            "human",
+            "quiet"
+          ],
+          "positional_args": [],
+          "options": [
+            {
+              "name": "timeout-sec",
+              "is_flag": false,
+              "required": false,
+              "description": "Wait timeout in seconds.",
+              "default_value": "20"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

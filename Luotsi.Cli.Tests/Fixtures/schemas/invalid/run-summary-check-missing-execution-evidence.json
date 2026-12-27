@@ -1,0 +1,20 @@
+{
+  "schema": "luotsi-run-summary-check.v1",
+  "checked_at": "2026-06-01T12:06:00Z",
+  "artifact_root": "artifacts/invalid",
+  "packet_path": "artifacts/invalid/run-summary.json",
+  "status": "valid",
+  "packet_status": "passed_or_incomplete",
+  "session_count": 1,
+  "failure_count": 0,
+  "recommended_next_action_command": "luotsi replay capsule --artifacts artifacts/invalid",
+  "evidence_files": [],
+  "recommended_next_action": {
+    "kind": "replay_capsule",
+    "title": "Write capsule",
+    "reason": "Summarize run.",
+    "command": "luotsi replay capsule --artifacts artifacts/invalid"
+  },
+  "triage_checklist": [],
+  "commands": []
+}

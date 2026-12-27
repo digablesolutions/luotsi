@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://digablesolutions.github.io/luotsi/schemas/luotsi-command-discovery.v1.schema.json",
+  "title": "Luotsi Command Discovery Result (v1)",
+  "description": "Machine-readable command registry metadata returned in `data` by `luotsi commands`.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "registry_version",
+    "command_count",
+    "coverage",
+    "commands"
+  ],
+  "properties": {
+    "schema": {
+      "const": "luotsi-command-discovery.v1"
+    },
+    "registry_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "command_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "coverage": {
+      "$ref": "#/$defs/coverage"
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/command_entry"
+      }
+    },
+    "family_filter": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "command_filter": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "coverage": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "top_level_command_count",
+        "alias_count",
+        "subcommand_count",
+        "option_count",
+        "device_targeting_command_count"
+      ],
+      "properties": {
+        "top_level_command_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "alias_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "subcommand_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "option_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "device_targeting_command_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "effect_class": {
+      "type": "string",
+      "enum": [
+        "read_only",
+        "app_or_device_change",
+        "high_impact"
+      ]
+    },
+    "output_shape": {
+      "type": "string",
+      "enum": [
+        "json_envelope",
+        "jsonl_session",
+        "human_or_jsonl_stream",
+        "json_envelope_or_raw",
+        "text"
+      ]
+    },
+    "device_capabilities": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "capability_status",
+        "screen_state",
+        "media_projection",
+        "ui_hierarchy"
+      ],
+      "properties": {
+        "capability_status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "screen_state": {
+          "type": "string",
+          "minLength": 1
+        },
+        "media_projection": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ui_hierarchy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "positional_arg": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "required",
+        "description"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "option_entry": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "is_flag",
+        "required",
+        "description"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "short_alias": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value_placeholder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is_flag": {
+          "type": "boolean"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "default_value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effect_class": {
+          "type": "string",
+          "enum": [
+            "read_only",
+            "app_or_device_change",
+            "high_impact"
+          ]
+        }
+      }
+    },
+    "subcommand_entry": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "aliases",
+        "summary",
+        "effect_class",
+        "targets_device",
+        "side_effects",
+        "output_shape",
+        "supported_output_modes",
+        "positional_args",
+        "options"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "effect_class": {
+          "$ref": "#/$defs/effect_class"
+        },
+        "targets_device": {
+          "type": "boolean"
+        },
+        "side_effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_shape": {
+          "$ref": "#/$defs/output_shape"
+        },
+        "supported_output_modes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "positional_args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/positional_arg"
+          }
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option_entry"
+          }
+        }
+      }
+    },
+    "command_entry": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "aliases",
+        "family",
+        "family_id",
+        "summary",
+        "effect_class",
+        "targets_device",
+        "requires_device",
+        "side_effects",
+        "output_shape",
+        "supported_output_modes",
+        "device_capabilities",
+        "version",
+        "positional_args",
+        "options",
+        "subcommands"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "family": {
+          "type": "string",
+          "minLength": 1
+        },
+        "family_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "effect_class": {
+          "$ref": "#/$defs/effect_class"
+        },
+        "targets_device": {
+          "type": "boolean"
+        },
+        "requires_device": {
+          "type": "boolean"
+        },
+        "side_effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "output_shape": {
+          "$ref": "#/$defs/output_shape"
+        },
+        "supported_output_modes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "device_capabilities": {
+          "$ref": "#/$defs/device_capabilities"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "positional_args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/positional_arg"
+          }
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option_entry"
+          }
+        },
+        "subcommands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subcommand_entry"
+          }
+        }
+      }
+    }
+  }
+}

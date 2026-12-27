@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://digablesolutions.github.io/luotsi/schemas/luotsi-command.v1.schema.json",
+  "title": "Luotsi Command Envelope (v1)",
+  "description": "Standard one-shot JSON envelope emitted by Luotsi CLI commands.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "ok",
+    "started_at",
+    "ended_at",
+    "duration_ms",
+    "artifacts",
+    "provenance"
+  ],
+  "properties": {
+    "schema": {
+      "const": "luotsi-command.v1"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "command": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "data": {
+      "type": [
+        "object",
+        "array",
+        "null"
+      ]
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "artifact_root",
+        "poll_artifacts"
+      ],
+      "properties": {
+        "artifact_root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "poll_artifacts": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "tool",
+        "version",
+        "os",
+        "architecture",
+        "framework"
+      ],
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ci_provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ci_run_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "os": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "type": "string",
+          "minLength": 1
+        },
+        "framework": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "error": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/error_info"
+        }
+      ]
+    },
+    "continuation": {
+      "$ref": "luotsi-continuation.v1.schema.json"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": false
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "then": {
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "error_info": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "type",
+        "message",
+        "category"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "enum": [
+                "usage_error",
+                "policy_denied",
+                "log_wait_timeout",
+                "oracle_timeout",
+                "configuration_error",
+                "selector_or_screen_state",
+                "scenario_error",
+                "evidence_failed",
+                "evidence_inconclusive",
+                "retention_interrupted"
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schema": "luotsi-command-discovery.v1",
+  "registry_version": "1.0",
+  "command_count": 1,
+  "coverage": {
+    "top_level_command_count": 1,
+    "alias_count": 0,
+    "subcommand_count": 0,
+    "option_count": 0,
+    "device_targeting_command_count": 0
+  },
+  "commands": [
+    {
+      "name": "commands",
+      "aliases": [],
+      "family": "Discovery & Help",
+      "family_id": "discovery_help",
+      "summary": "Emit command discovery metadata.",
+      "effect_class": "unsafe_custom_effect",
+      "targets_device": false,
+      "requires_device": false,
+      "side_effects": [],
+      "output_shape": "json_envelope",
+      "supported_output_modes": ["json"],
+      "device_capabilities": {
+        "capability_status": "unknown_until_probed",
+        "screen_state": "unknown",
+        "media_projection": "unknown",
+        "ui_hierarchy": "unknown"
+      },
+      "version": "1.0",
+      "positional_args": [],
+      "options": [],
+      "subcommands": []
+    }
+  ]
+}

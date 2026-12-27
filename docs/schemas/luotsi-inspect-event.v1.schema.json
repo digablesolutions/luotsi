@@ -1,0 +1,515 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://digablesolutions.github.io/luotsi/schemas/luotsi-inspect-event.v1.schema.json",
+  "title": "Luotsi Inspect Session Event (v1)",
+  "description": "Schema for one JSONL line emitted by `luotsi inspect` across all SessionEventTypes.Inspect event types.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "type"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "session_started",
+        "session_ended",
+        "protocol_error",
+        "command_result",
+        "session_error",
+        "screen_snapshot",
+        "screen_delta"
+      ]
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "raw_line": {
+      "type": "string"
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "selector": {
+      "$ref": "#/$defs/selector"
+    },
+    "data": {
+      "type": [
+        "object",
+        "array",
+        "null"
+      ]
+    },
+    "error": {
+      "$ref": "#/$defs/error_info"
+    },
+    "screen_hash": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "$ref": "#/$defs/screen_state"
+    },
+    "delta": {
+      "$ref": "#/$defs/screen_delta"
+    },
+    "continuation": {
+      "$ref": "luotsi-continuation.v1.schema.json"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "session_started"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "session_id",
+          "started_at"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "session_ended"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "session_id",
+          "ended_at",
+          "reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "protocol_error"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "session_id",
+          "received_at",
+          "message",
+          "raw_line"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "command_result"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "session_id",
+          "command",
+          "ok",
+          "started_at",
+          "ended_at"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "session_error"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "received_at",
+          "error"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "screen_snapshot"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "session_id",
+          "captured_at",
+          "screen_hash",
+          "state"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "screen_delta"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "session_id",
+          "captured_at",
+          "screen_hash",
+          "delta",
+          "state"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "error_info": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "type",
+        "message",
+        "category"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "enum": [
+                "usage_error",
+                "policy_denied",
+                "log_wait_timeout",
+                "oracle_timeout",
+                "configuration_error",
+                "selector_or_screen_state",
+                "scenario_error"
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      }
+    },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ],
+      "properties": {
+        "left": {
+          "type": "integer"
+        },
+        "top": {
+          "type": "integer"
+        },
+        "right": {
+          "type": "integer"
+        },
+        "bottom": {
+          "type": "integer"
+        }
+      }
+    },
+    "selector": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text_match": {
+          "type": "string"
+        },
+        "content_description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "content_description_match": {
+          "type": "string"
+        },
+        "resource_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resource_id_match": {
+          "type": "string"
+        },
+        "class_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "class_name_match": {
+          "type": "string"
+        },
+        "region": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/bounds"
+            }
+          ]
+        },
+        "allow_ambiguous": {
+          "type": "boolean"
+        }
+      }
+    },
+    "screen_element": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "enabled",
+        "clickable",
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ],
+      "properties": {
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "content_description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resource_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "class_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "clickable": {
+          "type": "boolean"
+        },
+        "left": {
+          "type": "integer"
+        },
+        "top": {
+          "type": "integer"
+        },
+        "right": {
+          "type": "integer"
+        },
+        "bottom": {
+          "type": "integer"
+        },
+        "is_useful": {
+          "type": "boolean"
+        },
+        "center_x": {
+          "type": "integer"
+        },
+        "center_y": {
+          "type": "integer"
+        },
+        "stable_id": {
+          "type": "string"
+        }
+      }
+    },
+    "screen_state": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "captured_at",
+        "element_count",
+        "elements"
+      ],
+      "properties": {
+        "captured_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "element_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/screen_element"
+          }
+        }
+      }
+    },
+    "screen_element_change": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "stable_id",
+        "previous",
+        "current"
+      ],
+      "properties": {
+        "stable_id": {
+          "type": "string"
+        },
+        "previous": {
+          "$ref": "#/$defs/screen_element"
+        },
+        "current": {
+          "$ref": "#/$defs/screen_element"
+        }
+      }
+    },
+    "screen_delta": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "previous_hash",
+        "current_hash",
+        "added_count",
+        "removed_count",
+        "changed_count",
+        "added",
+        "removed",
+        "changed"
+      ],
+      "properties": {
+        "previous_hash": {
+          "type": "string"
+        },
+        "current_hash": {
+          "type": "string"
+        },
+        "added_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changed_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "added": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/screen_element"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/screen_element_change"
+          }
+        }
+      }
+    }
+  }
+}

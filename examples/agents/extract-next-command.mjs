@@ -116,7 +116,7 @@ export function extractNextCommand(envelope) {
 
 function isCommandEnvelope(value) {
   return isObject(value) && (value.schema === 'luotsi-command.v1' ||
-    (['session_ended', 'session_error'].includes(value.type) && 'continuation' in value));
+    (['command_result', 'session_ended', 'session_error'].includes(value.type) && 'continuation' in value));
 }
 
 function isRunSummary(value) {

@@ -1,0 +1,73 @@
+{
+  "schema": "luotsi-run-summary.v1",
+  "generated_at": "2026-06-01T12:05:00Z",
+  "artifact_root": "artifacts/20260601-120100-run",
+  "status": "needs_triage",
+  "verdict": "Failure signals found. Start with the recommended next action before broad artifact browsing.",
+  "session_count": 1,
+  "failure_count": 1,
+  "triage_checklist": [
+    {
+      "step": 1,
+      "action": "Validate the written packet.",
+      "command": "luotsi replay packet --artifacts artifacts/20260601-120100-run --check",
+      "rationale": "Verify packet integrity and execution evidence before deep triage."
+    },
+    {
+      "step": 2,
+      "action": "Inspect the failing scenario timeline.",
+      "command": "luotsi replay timeline --artifacts artifacts/20260601-120100-run --type scenario_step_failed",
+      "rationale": "Confirm the failing step and timestamp."
+    }
+  ],
+  "failure_snapshot": {
+    "session_id": "session-001",
+    "reason": "selector_or_screen_state",
+    "target": "emulator-5554",
+    "scenario": "checkout-smoke",
+    "step": "confirm-order",
+    "action": "waitVisible",
+    "message": "Timed out waiting for text 'Order confirmed'."
+  },
+  "evidence_files": [
+    {
+      "kind": "timeline",
+      "path": "artifacts/20260601-120100-run/session-timeline.jsonl",
+      "description": "Primary session event timeline."
+    }
+  ],
+  "primary_failure": {
+    "session_kind": "run",
+    "session_id": "session-001",
+    "started_at": "2026-06-01T12:01:00Z",
+    "ended_at": "2026-06-01T12:01:04Z",
+    "reason": "selector_or_screen_state",
+    "exit_code": 1,
+    "target": "emulator-5554",
+    "scenario": "checkout-smoke",
+    "step": "confirm-order",
+    "action": "waitVisible",
+    "message": "Timed out waiting for text 'Order confirmed'.",
+    "timeline_path": "artifacts/20260601-120100-run/session-timeline.jsonl",
+    "source_command": "luotsi replay timeline --artifacts artifacts/20260601-120100-run --type scenario_step_failed"
+  },
+  "recommended_next_action": {
+    "kind": "replay_packet_check",
+    "title": "Validate the run summary packet",
+    "reason": "Confirm packet integrity before deeper inspection.",
+    "command": "luotsi replay packet --artifacts artifacts/20260601-120100-run --check"
+  },
+  "entry_points": {
+    "index_html_path": "artifacts/20260601-120100-run/index.html",
+    "index_markdown_path": "artifacts/20260601-120100-run/index.md",
+    "run_summary_json_path": "artifacts/20260601-120100-run/run-summary.json",
+    "run_summary_markdown_path": "artifacts/20260601-120100-run/run-summary.md"
+  },
+  "commands": [
+    {
+      "kind": "replay_open",
+      "description": "Open the replay workbench summary.",
+      "command": "luotsi replay open --artifacts artifacts/20260601-120100-run --dry-run"
+    }
+  ]
+}

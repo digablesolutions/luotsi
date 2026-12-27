@@ -1,0 +1,52 @@
+{
+  "schema": "luotsi-command.v1",
+  "ok": false,
+  "command": "run",
+  "started_at": "2026-06-01T12:01:00Z",
+  "ended_at": "2026-06-01T12:01:04Z",
+  "duration_ms": 4000,
+  "data": {
+    "schema": "luotsi-failure-bundle.v1",
+    "scenario": "checkout-smoke",
+    "status": "failed"
+  },
+  "artifacts": {
+    "artifact_root": "artifacts/20260601-120100-run",
+    "poll_artifacts": "final"
+  },
+  "provenance": {
+    "tool": "luotsi",
+    "version": "0.2.0",
+    "commit_sha": "abcdef1234567890",
+    "branch": "main",
+    "repository": "digablesolutions/luotsi",
+    "ci_provider": "github-actions",
+    "ci_run_id": "123456",
+    "os": "Linux 6.8.0",
+    "architecture": "x64",
+    "framework": ".NET 11.0.0"
+  },
+  "error": {
+    "type": "System.TimeoutException",
+    "message": "Timed out waiting for text 'Order confirmed'.",
+    "category": "selector_or_screen_state"
+  },
+  "continuation": {
+    "outcome": "runnable",
+    "reason": "Build a local evidence packet.",
+    "side_effects": [
+      "Write run-summary.json and run-summary.md"
+    ],
+    "prerequisites": [
+      "Readable evidence and writable artifact root",
+      "Same working directory"
+    ],
+    "executable": "luotsi",
+    "arguments": [
+      "replay",
+      "packet",
+      "--artifacts",
+      "artifacts/20260601-120100-run"
+    ]
+  }
+}

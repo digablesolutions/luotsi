@@ -240,7 +240,9 @@ jobs:
           cache-dependency-path: website/package-lock.json
 
       - name: Check Python and JavaScript continuation examples
-        run: python3 examples/agents/test-continuations.py
+        run: |
+          python3 examples/agents/test-continuations.py
+          python3 examples/agents/test-schemas.py
 
       - name: Install website dependencies
         working-directory: website

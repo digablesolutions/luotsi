@@ -63,7 +63,7 @@ def read_envelope(text: str) -> dict[str, Any]:
 def is_command_envelope(value: Any) -> bool:
     return isinstance(value, dict) and (
         value.get("schema") == "luotsi-command.v1"
-        or (value.get("type") in ("session_ended", "session_error") and "continuation" in value)
+        or (value.get("type") in ("command_result", "session_ended", "session_error") and "continuation" in value)
     )
 
 

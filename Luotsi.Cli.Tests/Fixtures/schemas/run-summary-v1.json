@@ -1,0 +1,84 @@
+{
+  "schema": "luotsi-run-summary.v1",
+  "generatedAt": "2026-06-01T12:05:00Z",
+  "artifactRoot": "artifacts/20260601-120100-run",
+  "status": "needs_triage",
+  "verdict": "Failure signals found. Start with the recommended next action before broad artifact browsing.",
+  "sessionCount": 1,
+  "failureCount": 1,
+  "futureSummaryExtension": {
+    "note": "additive field permitted in v1"
+  },
+  "triageChecklist": [
+    {
+      "step": 1,
+      "action": "Validate the written packet.",
+      "command": "luotsi replay packet --artifacts artifacts/20260601-120100-run --check",
+      "rationale": "Verify packet integrity and execution evidence before deep triage."
+    },
+    {
+      "step": 2,
+      "action": "Inspect the failing scenario timeline.",
+      "command": "luotsi replay timeline --artifacts artifacts/20260601-120100-run --type scenario_step_failed",
+      "rationale": "Confirm the failing step and timestamp."
+    }
+  ],
+  "failureSnapshot": {
+    "sessionId": "session-001",
+    "reason": "selector_or_screen_state",
+    "target": "emulator-5554",
+    "scenario": "checkout-smoke",
+    "step": "confirm-order",
+    "action": "waitVisible",
+    "message": "Timed out waiting for text 'Order confirmed'."
+  },
+  "evidenceFiles": [
+    {
+      "kind": "timeline",
+      "path": "artifacts/20260601-120100-run/session-timeline.jsonl",
+      "description": "Primary session event timeline."
+    },
+    {
+      "kind": "failure_capsule",
+      "path": "artifacts/20260601-120100-run/failure-capsule.json",
+      "description": "Failure capsule metadata and artifact links."
+    }
+  ],
+  "primaryFailure": {
+    "sessionKind": "run",
+    "sessionId": "session-001",
+    "startedAt": "2026-06-01T12:01:00Z",
+    "endedAt": "2026-06-01T12:01:04Z",
+    "reason": "selector_or_screen_state",
+    "exitCode": 1,
+    "target": "emulator-5554",
+    "scenario": "checkout-smoke",
+    "step": "confirm-order",
+    "action": "waitVisible",
+    "message": "Timed out waiting for text 'Order confirmed'.",
+    "timelinePath": "artifacts/20260601-120100-run/session-timeline.jsonl",
+    "failureCapsulePath": "artifacts/20260601-120100-run/failure-capsule.json",
+    "sourceCommand": "luotsi replay timeline --artifacts artifacts/20260601-120100-run --type scenario_step_failed"
+  },
+  "recommendedNextAction": {
+    "kind": "replay_packet_check",
+    "title": "Validate the run summary packet",
+    "reason": "Confirm packet integrity before deeper inspection.",
+    "command": "luotsi replay packet --artifacts artifacts/20260601-120100-run --check"
+  },
+  "entryPoints": {
+    "indexHtmlPath": "artifacts/20260601-120100-run/index.html",
+    "indexMarkdownPath": "artifacts/20260601-120100-run/index.md",
+    "replayOpenJsonPath": null,
+    "replayOpenMarkdownPath": null,
+    "runSummaryJsonPath": "artifacts/20260601-120100-run/run-summary.json",
+    "runSummaryMarkdownPath": "artifacts/20260601-120100-run/run-summary.md"
+  },
+  "commands": [
+    {
+      "kind": "replay_open",
+      "description": "Open the replay workbench summary.",
+      "command": "luotsi replay open --artifacts artifacts/20260601-120100-run --dry-run"
+    }
+  ]
+}
