@@ -1,3 +1,4 @@
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Infrastructure.Contracts;
 using Luotsi.Cli.Models;
@@ -7,14 +8,30 @@ namespace Luotsi.Cli.Scenarios;
 internal sealed class ScenarioActionDispatcher(
     IScenarioActionHost actionHost,
     IScenarioScreenshotAssertionHost screenshotAssertionHost,
-    IDelay delay)
+    IDelay delay,
+    ActionPermissionEvaluator? permissionEvaluator = null)
 {
     private readonly IScenarioActionHost _actionHost = actionHost ?? throw new ArgumentNullException(nameof(actionHost));
     private readonly IScenarioScreenshotAssertionHost _screenshotAssertionHost = screenshotAssertionHost ?? throw new ArgumentNullException(nameof(screenshotAssertionHost));
     private readonly IDelay _delay = delay ?? throw new ArgumentNullException(nameof(delay));
+    private readonly ActionPermissionEvaluator _permissionEvaluator = permissionEvaluator ?? new ActionPermissionEvaluator();
 
-    public async Task<object> ExecuteAsync(ScenarioStep step, DateTimeOffset? previousStepStartedAt)
+    public async Task<object> ExecuteAsync(ScenarioStep step, DateTimeOffset? previousStepStartedAt, string? scenarioPackage = null)
     {
+        ArgumentNullException.ThrowIfNull(step);
+
+        var permissionRequest = CreatePermissionRequest(step, scenarioPackage);
+        if (_permissionEvaluator.Policy.IsEnforced && step.Action is "tapText" or "tapElement")
+        {
+            return step.Action == "tapText"
+                ? await ExecuteEnforcedTapTextAsync(step, permissionRequest).ConfigureAwait(false)
+                : await ExecuteEnforcedTapElementAsync(step, permissionRequest).ConfigureAwait(false);
+        }
+
+        await _permissionEvaluator.EvaluateAsync(
+            permissionRequest,
+            () => _actionHost.TryGetForegroundPackageAsync()).ConfigureAwait(false);
+
         return step.Action switch
         {
             "waitVisible" => await _actionHost.WaitVisibleAsync(step.Text ?? throw new UsageException("waitVisible requires text."), step.TimeoutSec ?? 15).ConfigureAwait(false),
@@ -25,7 +42,7 @@ internal sealed class ScenarioActionDispatcher(
             "tapPoint" => await _actionHost.TapPointAsync(step.Label ?? step.Name ?? step.Text, step.X, step.Y, step.XRatio, step.YRatio, step.PostTapDelayMs ?? 300).ConfigureAwait(false),
             "doubleTapHeaderLogo" => await _actionHost.DoubleTapHeaderLogoAsync().ConfigureAwait(false),
             "doubleTap" when step.HeaderLogo is true => await _actionHost.DoubleTapHeaderLogoAsync().ConfigureAwait(false),
-            "typeText" => await _actionHost.TypeTextAsync(step.Text ?? throw new UsageException("typeText requires text.")).ConfigureAwait(false),
+            "typeText" => await ExecuteTypeTextAsync(step).ConfigureAwait(false),
             "typePin" => await _actionHost.TypePinAsync(step.Text ?? throw new UsageException("typePin requires text."), step.IntervalMs ?? 120).ConfigureAwait(false),
             "keyevent" => await _actionHost.KeyEventAsync(step.Code ?? throw new UsageException("keyevent requires code.")).ConfigureAwait(false),
             "waitLog" => await _actionHost.WaitForLogAsync(step.Text ?? throw new UsageException("waitLog requires text."), step.TimeoutSec ?? 15).ConfigureAwait(false),
@@ -100,4 +117,121 @@ internal sealed class ScenarioActionDispatcher(
         await _delay.DelayAsync(milliseconds).ConfigureAwait(false);
         return new SleepResult(milliseconds);
     }
+
+    private async Task<TapResult> ExecuteEnforcedTapTextAsync(ScenarioStep step, ActionPermissionRequest permissionRequest)
+    {
+        await _permissionEvaluator.EvaluateAsync(
+            permissionRequest,
+            () => _actionHost.TryGetForegroundPackageAsync(),
+            consumeBudget: false,
+            recordAudit: false).ConfigureAwait(false);
+
+        var text = step.Text ?? throw new UsageException("tapText requires text.");
+        var timeoutSec = step.TimeoutSec ?? 15;
+        var element = await _actionHost.WaitVisibleAsync(text, timeoutSec).ConfigureAwait(false);
+
+        await _permissionEvaluator.EvaluateAsync(
+            permissionRequest,
+            () => _actionHost.TryGetForegroundPackageAsync(),
+            consumeBudget: true,
+            recordAudit: true).ConfigureAwait(false);
+
+        return await _actionHost.TapCoordinatesAsync(element.CenterX, element.CenterY).ConfigureAwait(false);
+    }
+
+    private async Task<TapResult> ExecuteEnforcedTapElementAsync(ScenarioStep step, ActionPermissionRequest permissionRequest)
+    {
+        await _permissionEvaluator.EvaluateAsync(
+            permissionRequest,
+            () => _actionHost.TryGetForegroundPackageAsync(),
+            consumeBudget: false,
+            recordAudit: false).ConfigureAwait(false);
+
+        var selector = BuildSelector(step, "tapElement");
+        var timeoutSec = step.TimeoutSec ?? 15;
+        var element = await _actionHost.WaitVisibleAsync(selector, timeoutSec).ConfigureAwait(false);
+
+        await _permissionEvaluator.EvaluateAsync(
+            permissionRequest,
+            () => _actionHost.TryGetForegroundPackageAsync(),
+            consumeBudget: true,
+            recordAudit: true).ConfigureAwait(false);
+
+        return await _actionHost.TapCoordinatesAsync(element.CenterX, element.CenterY).ConfigureAwait(false);
+    }
+
+    private async Task<TypeTextResult> ExecuteTypeTextAsync(ScenarioStep step)
+    {
+        var result = await _actionHost.TypeTextAsync(step.Text ?? throw new UsageException("typeText requires text.")).ConfigureAwait(false);
+        return _permissionEvaluator.Policy.IsEnforced
+            ? new TypeTextResult(ActionPermissionEvaluator.RedactSensitiveValue(result.Text)!)
+            : result;
+    }
+
+    internal static ActionPermissionRequest CreatePermissionRequest(ScenarioStep step, string? scenarioPackage)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        _ = scenarioPackage;
+        var (isKnown, effectClass, targetsDevice) = ClassifyAction(step);
+        var targetPackage = string.IsNullOrWhiteSpace(step.Package) ? null : step.Package.Trim();
+        var redactedSummary = step.Action switch
+        {
+            "typeText" or "typePin" => $"text={ActionPermissionEvaluator.RedactSensitiveValue(step.Text)}",
+            "startApp" or "forceStop" or "clear" or "clearApp" or "grantPermission" or "revokePermission"
+                => string.IsNullOrWhiteSpace(step.Package) ? null : $"package={step.Package}",
+            _ => null
+        };
+        var skipForegroundProbe = string.Equals(step.Action, "startApp", StringComparison.Ordinal);
+        var requiresExplicitTargetPackage = step.Action is "startApp" or "startUri" or "forceStop" or "clear" or "clearApp" or "grantPermission" or "revokePermission";
+        var requiresLiveForegroundPackage = step.Action is
+            "tapText" or "tapElement" or "tapPoint" or
+            "doubleTapHeaderLogo" or "doubleTap" or
+            "typeText" or "typePin" or "keyevent";
+
+        return new ActionPermissionRequest(
+            step.Action,
+            effectClass,
+            targetsDevice,
+            Boundary: "run",
+            TargetPackage: targetPackage,
+            RedactedSummary: redactedSummary,
+            IsKnownAction: isKnown,
+            SkipForegroundProbe: skipForegroundProbe,
+            RequiresExplicitTargetPackage: requiresExplicitTargetPackage,
+            RequiresLiveForegroundPackage: requiresLiveForegroundPackage);
+    }
+
+    private static (bool IsKnown, ActionEffectClass? EffectClass, bool TargetsDevice) ClassifyAction(ScenarioStep step) =>
+        step.Action switch
+        {
+            "waitVisible" or "waitElement" or "waitNotVisible" or
+            "waitLog" or "waitStep" or "waitActionReady" or
+            "assertEvent" or "assertTextInputReady" or "assertBelow" or
+            "assertAligned" or "assertAppVersion" or "waitForActivity" or
+            "waitForNotActivity" or "isAppInstalled" or "listInstalledPackages" or
+            "screenState"
+                => (true, ActionEffectClass.ReadOnly, true),
+
+            "assertScreenshot"
+                => (true, step.UpdateBaseline is true ? ActionEffectClass.AppOrDeviceChange : ActionEffectClass.ReadOnly, true),
+
+            "sleep"
+                => (true, ActionEffectClass.ReadOnly, false),
+
+            "tapText" or "tapElement" or "tapPoint" or
+            "doubleTapHeaderLogo" or "keyevent" or "resetLog" or
+            "takeScreenshot" or "captureArtifacts" or "startApp"
+                => (true, ActionEffectClass.AppOrDeviceChange, true),
+
+            "doubleTap" when step.HeaderLogo is true
+                => (true, ActionEffectClass.AppOrDeviceChange, true),
+
+            "typeText" or "typePin" or "startUri" or
+            "forceStop" or "clear" or "clearApp" or
+            "grantPermission" or "revokePermission"
+                => (true, ActionEffectClass.HighImpact, true),
+
+            _ => (false, null, true)
+        };
 }

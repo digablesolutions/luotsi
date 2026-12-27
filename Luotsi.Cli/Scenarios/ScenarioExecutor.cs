@@ -1,3 +1,4 @@
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Infrastructure.Contracts;
 using Luotsi.Cli.Infrastructure.System;
@@ -9,6 +10,7 @@ namespace Luotsi.Cli.Scenarios;
 
 public interface IScenarioActionHost
 {
+    Task<string?> TryGetForegroundPackageAsync() => Task.FromResult<string?>(null);
     Task<ScreenState> GetScreenStateAsync();
     Task<ScreenElement> WaitVisibleAsync(string text, int timeoutSec);
     Task<ScreenElement> WaitVisibleAsync(ScreenElementSelector selector, int timeoutSec);
@@ -16,6 +18,11 @@ public interface IScenarioActionHost
     Task<TapResult> TapTextAsync(string text, int timeoutSec);
     Task<TapResult> TapElementAsync(ScreenElementSelector selector, int timeoutSec);
     Task<TapPointResult> TapPointAsync(string? label, int? x, int? y, double? xRatio, double? yRatio, int postTapDelayMs);
+    async Task<TapResult> TapCoordinatesAsync(int x, int y)
+    {
+        var result = await TapPointAsync(null, x, y, null, null, 0).ConfigureAwait(false);
+        return new TapResult(result.X, result.Y);
+    }
     Task<DoubleTapHeaderLogoResult> DoubleTapHeaderLogoAsync();
     Task<TypeTextResult> TypeTextAsync(string text);
     Task<TypePinResult> TypePinAsync(string pin, int perDigitDelayMs);
@@ -107,6 +114,7 @@ public sealed class ScenarioExecutor
 
     private readonly IScenarioActionHost _actionHost;
     private readonly TimeProvider _timeProvider;
+    private readonly ActionPermissionEvaluator _permissionEvaluator;
     private readonly ScenarioActionDispatcher _actionDispatcher;
     private readonly ScenarioCatalog _scenarioCatalog;
     private readonly IScenarioEventSink _eventSink;
@@ -139,6 +147,26 @@ public sealed class ScenarioExecutor
     {
     }
 
+    public ScenarioExecutor(
+        IScenarioActionHost actionHost,
+        IFileSystem fileSystem,
+        TimeProvider timeProvider,
+        IDelay delay,
+        IEnvironmentVariables? environment,
+        ActionPermissionPolicy? permissionPolicy)
+        : this(
+            actionHost,
+            RequireScreenshotAssertions(actionHost),
+            fileSystem,
+            timeProvider,
+            delay,
+            new ScenarioTemplateResolver(
+                timeProvider ?? throw new ArgumentNullException(nameof(timeProvider)),
+                environment ?? new SystemEnvironmentVariables()),
+            permissionEvaluator: permissionPolicy is null ? null : new ActionPermissionEvaluator(permissionPolicy, timeProvider))
+    {
+    }
+
     internal ScenarioExecutor(
         IScenarioActionHost actionHost,
         IScenarioScreenshotAssertionHost screenshotAssertionHost,
@@ -148,20 +176,34 @@ public sealed class ScenarioExecutor
         IScenarioTemplateResolver templateResolver,
         IScenarioEventSink? eventSink = null,
         ScenarioFailureArtifactCapturePolicy failureArtifactCapturePolicy = ScenarioFailureArtifactCapturePolicy.Failure,
-        IScenarioMetricsCollector? metricsCollector = null)
+        IScenarioMetricsCollector? metricsCollector = null,
+        ActionPermissionEvaluator? permissionEvaluator = null)
     {
         _actionHost = actionHost ?? throw new ArgumentNullException(nameof(actionHost));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _permissionEvaluator = permissionEvaluator ?? new ActionPermissionEvaluator(timeProvider: _timeProvider);
         _actionDispatcher = new ScenarioActionDispatcher(
             actionHost,
             screenshotAssertionHost ?? throw new ArgumentNullException(nameof(screenshotAssertionHost)),
-            delay ?? throw new ArgumentNullException(nameof(delay)));
+            delay ?? throw new ArgumentNullException(nameof(delay)),
+            _permissionEvaluator);
         _scenarioCatalog = new ScenarioCatalog(
             fileSystem ?? throw new ArgumentNullException(nameof(fileSystem)),
             templateResolver ?? throw new ArgumentNullException(nameof(templateResolver)));
         _eventSink = eventSink ?? NullScenarioEventSink.Instance;
         _failureArtifactCapturePolicy = failureArtifactCapturePolicy;
         _metricsCollector = metricsCollector ?? CompositeScenarioMetricsCollector.CreateDefault();
+    }
+
+    internal async Task ValidatePermissionsPreRunAsync(string file)
+    {
+        if (!_permissionEvaluator.Policy.IsEnforced)
+        {
+            return;
+        }
+
+        var scenario = await LoadValidatedScenarioAsync(file).ConfigureAwait(false);
+        await ValidatePermissionsPreRunAsync(scenario).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -185,6 +227,7 @@ public sealed class ScenarioExecutor
             startedStatus: null,
             async lifecycleContext =>
             {
+                await ValidatePermissionsPreRunAsync(scenario).ConfigureAwait(false);
                 await _actionHost.WriteDeviceFingerprintAsync().ConfigureAwait(false);
                 var prologueMs = (_timeProvider.GetUtcNow() - lifecycleContext.StartedAt).TotalMilliseconds;
                 var execution = await ExecuteLifecycleAsync(
@@ -210,6 +253,23 @@ public sealed class ScenarioExecutor
             }).ConfigureAwait(false);
     }
 
+    private async Task ValidatePermissionsPreRunAsync(ScenarioFile scenario)
+    {
+        if (!_permissionEvaluator.Policy.IsEnforced)
+        {
+            return;
+        }
+
+        _permissionEvaluator.CheckTargetPackagePreRun("run", "scenario", ActionEffectClass.ReadOnly, scenario.Metadata?.Package);
+        foreach (var step in ScenarioCatalog.EnumerateLifecycleSteps(scenario))
+        {
+            await _permissionEvaluator.EvaluateAsync(
+                ScenarioActionDispatcher.CreatePermissionRequest(step, scenario.Metadata?.Package),
+                probeForegroundPackageAsync: null,
+                dryCheck: true).ConfigureAwait(false);
+        }
+    }
+
     private Task<ScenarioFile> LoadValidatedScenarioAsync(string file) =>
         _scenarioCatalog.LoadValidatedAsync(file, SupportedScenarioActions);
 
@@ -217,8 +277,8 @@ public sealed class ScenarioExecutor
         actionHost as IScenarioScreenshotAssertionHost
             ?? throw new ArgumentException($"{nameof(actionHost)} must implement {nameof(IScenarioScreenshotAssertionHost)}.", nameof(actionHost));
 
-    private async Task<object> ExecuteStepAsync(ScenarioStep step, DateTimeOffset? previousStepStartedAt) =>
-        await _actionDispatcher.ExecuteAsync(step, previousStepStartedAt).ConfigureAwait(false);
+    private async Task<object> ExecuteStepAsync(ScenarioStep step, DateTimeOffset? previousStepStartedAt, string? scenarioPackage) =>
+        await _actionDispatcher.ExecuteAsync(step, previousStepStartedAt, scenarioPackage).ConfigureAwait(false);
 
     private async Task<ScenarioExecution> ExecuteLifecycleAsync(ScenarioFile scenario, string file, string scenarioId, DateTimeOffset scenarioStarted, double prologueMs)
     {
@@ -235,13 +295,16 @@ public sealed class ScenarioExecutor
             firstFailure = ex;
         }
 
-        try
+        if (!IsPolicyDenied(firstFailure))
         {
-            await ExecuteStepsAsync(context, scenario.Teardown ?? [], ScenarioStepPhases.Teardown).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            firstFailure ??= ex;
+            try
+            {
+                await ExecuteStepsAsync(context, scenario.Teardown ?? [], ScenarioStepPhases.Teardown).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                firstFailure ??= ex;
+            }
         }
 
         if (firstFailure is not null)
@@ -271,7 +334,7 @@ public sealed class ScenarioExecutor
 
             try
             {
-                var result = await ExecuteStepAsync(step, context.PreviousStepStartedAt).ConfigureAwait(false);
+                var result = await ExecuteStepAsync(step, context.PreviousStepStartedAt, context.Scenario.Metadata?.Package).ConfigureAwait(false);
                 var durationMs = (_timeProvider.GetUtcNow() - started).TotalMilliseconds;
                 context.ExecutedStepMs += durationMs;
                 context.PreviousStepStartedAt = started;
@@ -280,6 +343,30 @@ public sealed class ScenarioExecutor
 
                 context.Steps.Add(stepResult);
                 context.NextStepIndex++;
+            }
+            catch (ActionPermissionDeniedException ex)
+            {
+                var durationMs = (_timeProvider.GetUtcNow() - started).TotalMilliseconds;
+                context.ExecutedStepMs += durationMs;
+                var error = ScenarioErrorInfo.From(ex);
+                var failedStep = CreateStepResult(
+                    step,
+                    phase,
+                    "failed",
+                    durationMs,
+                    delayScope.TotalMilliseconds,
+                    adbRetryScope,
+                    stepStatus: "failed",
+                    error: error);
+                await EmitStepAsync("scenario_step_failed", context.File, context.ScenarioId, context.Scenario.Name, phase, context.NextStepIndex, step, _timeProvider.GetUtcNow(), failedStep.Status, failedStep.DurationMs, error, failedStep.Metrics, failure: ex).ConfigureAwait(false);
+                var emptyArtifacts = CreateEmptyFailureArtifactBundle(
+                    new FailureCaptureRequest("scenario", context.Scenario.Name, context.File, context.NextStepIndex, step.Name ?? step.Action, step.Action),
+                    ex);
+                throw new ScenarioStepFailureException(
+                    $"Scenario '{context.Scenario.Name}' failed during {phase} step {context.NextStepIndex} ({step.Name ?? step.Action}).",
+                    error.Category,
+                    CreateFailureData(context, failedStep, emptyArtifacts),
+                    ex);
             }
             catch (Exception ex) when (step.ContinueOnError is true && ex is not UsageException)
             {
@@ -481,6 +568,9 @@ public sealed class ScenarioExecutor
             return bundle with { CaptureErrors = [new FailureCaptureError("failure_artifacts", captureException.Message)] };
         }
     }
+
+    private static bool IsPolicyDenied(Exception? exception) =>
+        exception is ActionPermissionDeniedException or ScenarioStepFailureException { InnerException: ActionPermissionDeniedException };
 
     private static bool IsFatalException(Exception exception) =>
         exception is OutOfMemoryException

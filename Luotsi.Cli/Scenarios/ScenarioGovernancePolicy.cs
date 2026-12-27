@@ -300,6 +300,7 @@ internal static class ScenarioCiPolicyEvaluator
         return governance.Kind switch
         {
             "passed" or "validated" => "pass",
+            "policy_denied" => "policy_denied",
             "scenario_observable_failure" => "product_regression_candidate",
             "lab_infrastructure_failure" => "retryable_lab_failure",
             "environment_failure" => "environment_failure",
@@ -315,6 +316,7 @@ internal static class ScenarioCiPolicyEvaluator
         outcome switch
         {
             "pass" => 0,
+            "policy_denied" => 1,
             "product_regression_candidate" => 1,
             "environment_failure" => 3,
             "harness_failure" => 4,
@@ -331,6 +333,7 @@ internal static class ScenarioCiPolicyEvaluator
         outcome switch
         {
             "pass" => "The run satisfied the current governance-aware CI policy.",
+            "policy_denied" => "The run was blocked by the active action permission policy.",
             "product_regression_candidate" => "The run looks like an observable product regression candidate and should block CI.",
             "retryable_lab_failure" => $"The run failed with infrastructure-related governance. Retry budget is {configuration.RetryBudget}, and device health is {(deviceHealth?.State ?? "unknown")}.",
             "device_quarantined" => deviceHealth?.QuarantineReason

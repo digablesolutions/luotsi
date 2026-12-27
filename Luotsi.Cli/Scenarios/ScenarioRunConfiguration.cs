@@ -1,4 +1,5 @@
 using Luotsi.Cli.Cli;
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Infrastructure.Contracts;
 using Luotsi.Cli.Infrastructure.Devices;
@@ -44,13 +45,38 @@ internal sealed record ScenarioRunConfiguration(
     int DeviceHealthWindowDays = 30,
     int RetryBudget = 2,
     int PassThreshold = 2,
-    DeviceAdmissionRequirements? DeviceRequirements = null)
+    DeviceAdmissionRequirements? DeviceRequirements = null,
+    ActionPermissionPolicy? PermissionPolicy = null)
 {
     private const int MaxDeviceHealthWindowDays = 365000;
 
-    public static ScenarioRunConfiguration Create(CliOptions options, IEnvironmentVariables? environment = null)
+    internal CliOptions? DeferredPolicyOptions { get; init; }
+
+    public static ScenarioRunConfiguration Create(
+        CliOptions options,
+        IEnvironmentVariables? environment = null,
+        IFileSystem? fileSystem = null)
     {
         ArgumentNullException.ThrowIfNull(options);
+
+        ActionPermissionPolicy? permissionPolicy = null;
+        CliOptions? deferredPolicyOptions = null;
+        if (fileSystem is null &&
+            options.HasFlag("action-policy") &&
+            options.Get("action-policy") is { } rawPolicyPath &&
+            !string.IsNullOrWhiteSpace(rawPolicyPath) &&
+            !string.Equals(rawPolicyPath, "true", StringComparison.Ordinal) &&
+            !File.Exists(rawPolicyPath.Trim()))
+        {
+            // Defer file loading until ScenarioRunOrchestrator can probe the injected IFileSystem (e.g. FakeFileSystem),
+            // while still validating CLI-only policy flags immediately.
+            deferredPolicyOptions = options;
+            _ = ActionPermissionPolicy.FromOptions(CliOptions.Parse(BuildCliOnlyPolicyArgs(options)));
+        }
+        else
+        {
+            permissionPolicy = ActionPermissionPolicy.FromOptions(options, fileSystem);
+        }
 
         return new ScenarioRunConfiguration(
             NormalizePath(options.Get("events-jsonl")),
@@ -71,7 +97,42 @@ internal sealed record ScenarioRunConfiguration(
                 options.Get("device-pool"),
                 options.Get("require-capabilities"),
                 "--device-pool",
-                "--require-capabilities"));
+                "--require-capabilities"),
+            PermissionPolicy: permissionPolicy)
+        {
+            DeferredPolicyOptions = deferredPolicyOptions
+        };
+    }
+
+    internal ActionPermissionPolicy ResolvePermissionPolicy(IFileSystem? fileSystem)
+    {
+        if (DeferredPolicyOptions is not null)
+        {
+            return ActionPermissionPolicy.FromOptions(DeferredPolicyOptions, fileSystem);
+        }
+
+        return PermissionPolicy ?? ActionPermissionPolicy.Permissive;
+    }
+
+    private static string[] BuildCliOnlyPolicyArgs(CliOptions options)
+    {
+        var args = new List<string>();
+        if (options.HasFlag("restricted")) args.Add("--restricted");
+        if (options.HasFlag("allow-high-impact")) args.Add("--allow-high-impact");
+        foreach (var key in new[] { "policy-mode", "allow-packages", "allow-actions", "deny-actions", "max-policy-actions", "max-policy-duration-sec" })
+        {
+            if (options.HasFlag(key))
+            {
+                args.Add($"--{key}");
+                var value = options.Get(key);
+                if (!string.IsNullOrEmpty(value))
+                {
+                    args.Add(value);
+                }
+            }
+        }
+
+        return args.ToArray();
     }
 
     private static string? NormalizePath(string? value) =>

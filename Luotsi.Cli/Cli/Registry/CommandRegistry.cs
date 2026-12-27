@@ -246,6 +246,19 @@ internal static class CommandRegistry
         new("action", ValuePlaceholder: "<action>", Description: "Filter scenarios containing the specified step action.")
     ];
 
+    private static IReadOnlyList<CommandOptionDescriptor> ActionPolicyOptions { get; } =
+    [
+        new("policy-mode", ValuePlaceholder: "<permissive|restricted|unattended>", Description: "Action permission policy mode enforced at device execution boundaries.", DefaultValue: "permissive"),
+        new("restricted", IsFlag: true, Description: "Shorthand for --policy-mode restricted."),
+        new("allow-high-impact", IsFlag: true, Description: "Explicitly consent to high-impact actions under restricted or unattended policies."),
+        new("allow-packages", ValuePlaceholder: "<csv>", Description: "Comma-separated list of permitted target Android package names."),
+        new("allow-actions", ValuePlaceholder: "<csv>", Description: "Comma-separated allowlist of permitted action names."),
+        new("deny-actions", ValuePlaceholder: "<csv>", Description: "Comma-separated denylist of blocked action names."),
+        new("max-policy-actions", ValuePlaceholder: "<n>", Description: "Maximum mutating device actions allowed in this session or run."),
+        new("max-policy-duration-sec", ValuePlaceholder: "<seconds>", Description: "Maximum policy duration budget in seconds."),
+        new("action-policy", ValuePlaceholder: "<file.json>", Description: "Load action permission policy defaults from a JSON file.")
+    ];
+
     private static IReadOnlyList<CommandOptionDescriptor> ReplayTimelineFilterOptions { get; } =
     [
         new("failures", IsFlag: true, Description: "Restrict events to failure-relevant entries."),
@@ -1102,7 +1115,8 @@ internal static class CommandRegistry
             RequiresDevice: true,
             OutputShapeNames.JsonlSession,
             ["inspect"],
-            SideEffects: ["Executes interactive JSONL session commands on device", "Writes session-replay.json and session-timeline.jsonl"]),
+            SideEffects: ["Executes interactive JSONL session commands on device", "Writes session-replay.json and session-timeline.jsonl"],
+            Options: [.. ActionPolicyOptions]),
         new(
             "discover",
             "Inspect, interact, and capture",
@@ -1127,7 +1141,8 @@ internal static class CommandRegistry
                 new("deny-resource-id", ValuePlaceholder: "<patterns>", Description: "Denied candidate resource-id patterns."),
                 new("deny-class", ValuePlaceholder: "<patterns>", Description: "Denied candidate class patterns."),
                 new("no-start", IsFlag: true, Description: "Do not launch the target app before exploring."),
-                new("wait", IsFlag: true, Description: "Wait for launch completion when starting activity.")
+                new("wait", IsFlag: true, Description: "Wait for launch completion when starting activity."),
+                .. ActionPolicyOptions
             ]),
         new(
             "telemetry-tail",
@@ -1750,7 +1765,8 @@ internal static class CommandRegistry
                 new("progress", ValuePlaceholder: "<auto|line|plain|quiet|jsonl>", Description: "Stderr progress stream mode.", DefaultValue: "auto"),
                 new("shard-count", ValuePlaceholder: "<n>", Description: "Total shard count for parallel catalog runs."),
                 new("shard-index", ValuePlaceholder: "<zero-based>", Description: "Zero-based shard index."),
-                new("shard-strategy", ValuePlaceholder: "<index|hash>", Description: "Scenario sharding strategy.", DefaultValue: "index")
+                new("shard-strategy", ValuePlaceholder: "<index|hash>", Description: "Scenario sharding strategy.", DefaultValue: "index"),
+                .. ActionPolicyOptions
             ])
     ];
 }

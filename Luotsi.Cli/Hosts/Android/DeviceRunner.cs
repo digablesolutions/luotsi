@@ -92,6 +92,22 @@ public sealed class DeviceRunner(
         => await DeviceReadiness.ReadPreflightAsync(packageName).ConfigureAwait(false);
 
     /// <summary>
+    /// Probes the current foreground package without writing command artifacts.
+    /// </summary>
+    public async Task<string?> TryGetForegroundPackageAsync()
+    {
+        try
+        {
+            var preflight = await ReadPreflightAsync(null).ConfigureAwait(false);
+            return preflight.ForegroundPackage;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or IOException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Checks device and application readiness.
     /// </summary>
     /// <param name="packageName">Optional package name expected to be installed and focused.</param>
@@ -138,6 +154,9 @@ public sealed class DeviceRunner(
     /// <returns>Tap data.</returns>
     public async Task<TapResult> TapAsync(string x, string y)
         => await UiInteractions.TapAsync(x, y).ConfigureAwait(false);
+
+    public Task<TapResult> TapCoordinatesAsync(int x, int y) =>
+        TapAsync(x.ToString(System.Globalization.CultureInfo.InvariantCulture), y.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
     /// Types text via adb input.

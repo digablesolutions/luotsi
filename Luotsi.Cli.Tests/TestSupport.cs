@@ -483,7 +483,11 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
 {
     private readonly Queue<ScreenState> _screenStates = new(screenStates);
 
+    public List<(string X, string Y)> TapRequests { get; } = [];
+
     public List<string> TapTextRequests { get; } = [];
+
+    public List<(string Text, int TimeoutSec)> WaitVisibleTextRequests { get; } = [];
 
     public List<ScreenElementSelector> SelectorWaitRequests { get; } = [];
 
@@ -500,6 +504,10 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
     public List<int> LogcatRequests { get; } = [];
 
     public List<string> TypeTextRequests { get; } = [];
+
+    public List<(string Pin, int PerDigitDelayMs)> TypePinRequests { get; } = [];
+
+    public List<string> CaptureArtifactsRequests { get; } = [];
 
     public List<string> KeyEventRequests { get; } = [];
 
@@ -577,6 +585,8 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
 
     public Exception? WaitVisibleException { get; set; }
 
+    public Action? OnWaitVisible { get; set; }
+
     public Exception? AssertScreenshotException { get; set; }
 
     public Exception? ScreenStateException { get; set; }
@@ -594,6 +604,14 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
     public int? AssertScreenshotObservedHeight { get; set; } = 240;
 
     public string? AssertScreenshotObservedSha256 { get; set; } = "observed-screenshot-sha256";
+
+    public string? ForegroundPackage { get; set; }
+
+    public Queue<string?> ForegroundPackageResponses { get; } = new();
+
+    public List<string?> ForegroundPackageProbes { get; } = [];
+
+    public int WriteDeviceFingerprintCallCount { get; private set; }
 
     public List<FailureCaptureRequest> FailureArtifactRequests { get; } = [];
 
@@ -669,6 +687,15 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
         return Task.FromResult(PreflightTemplate with { Package = packageName });
     }
 
+    public Task<string?> TryGetForegroundPackageAsync()
+    {
+        var package = ForegroundPackageResponses.Count > 0
+            ? ForegroundPackageResponses.Dequeue()
+            : ForegroundPackage;
+        ForegroundPackageProbes.Add(package);
+        return Task.FromResult(package);
+    }
+
     public Task<ScreenState> GetScreenStateAsync()
     {
         if (ScreenStateException is not null)
@@ -679,12 +706,20 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
         return Task.FromResult(_screenStates.Count > 1 ? _screenStates.Dequeue() : _screenStates.Peek());
     }
 
-    public Task<TapResult> TapAsync(string x, string y) => Task.FromResult(new TapResult(int.Parse(x), int.Parse(y)));
+    public Task<TapResult> TapAsync(string x, string y)
+    {
+        TapRequests.Add((x, y));
+        return Task.FromResult(new TapResult(int.Parse(x), int.Parse(y)));
+    }
+
+    public Task<TapResult> TapCoordinatesAsync(int x, int y) =>
+        TapAsync(x.ToString(System.Globalization.CultureInfo.InvariantCulture), y.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     public async Task<ScreenElement> WaitVisibleAsync(ScreenElementSelector selector, int timeoutSec)
     {
         var validatedSelector = ScreenElementSelectorValidator.Validate(selector, "waitVisible");
         SelectorWaitRequests.Add(validatedSelector);
+        OnWaitVisible?.Invoke();
         var state = await GetScreenStateAsync().ConfigureAwait(false);
         var matches = state.Elements
             .Select(element => new { Element = element, Score = element.GetSelectorMatchScore(validatedSelector) })
@@ -774,7 +809,11 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
             expectedRegionSha256));
     }
 
-    public Task<CaptureArtifactsResult> CaptureArtifactsAsync(string label) => Task.FromResult(new CaptureArtifactsResult(label, $"{label}.png", $"{label}.txt", $"{label}.json", $"{label}.xml"));
+    public Task<CaptureArtifactsResult> CaptureArtifactsAsync(string label)
+    {
+        CaptureArtifactsRequests.Add(label);
+        return Task.FromResult(new CaptureArtifactsResult(label, $"{label}.png", $"{label}.txt", $"{label}.json", $"{label}.xml"));
+    }
 
     public Task<AssertTextInputReadyResult> AssertTextInputReadyAsync(bool requireKeyboard, int timeoutSec) =>
         Task.FromResult(new AssertTextInputReadyResult(requireKeyboard, true, null, null, null));
@@ -796,6 +835,8 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
 
     public Task<ScreenElement> WaitVisibleAsync(string text, int timeoutSec)
     {
+        WaitVisibleTextRequests.Add((text, timeoutSec));
+        OnWaitVisible?.Invoke();
         if (WaitVisibleException is not null)
         {
             throw WaitVisibleException;
@@ -816,7 +857,11 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
         return Task.FromResult(new TypeTextResult(text));
     }
 
-    public Task<TypePinResult> TypePinAsync(string pin, int perDigitDelayMs) => Task.FromResult(new TypePinResult(pin.Length, perDigitDelayMs));
+    public Task<TypePinResult> TypePinAsync(string pin, int perDigitDelayMs)
+    {
+        TypePinRequests.Add((pin, perDigitDelayMs));
+        return Task.FromResult(new TypePinResult(pin.Length, perDigitDelayMs));
+    }
 
     public Task<KeyEventResult> KeyEventAsync(string code)
     {
@@ -1005,6 +1050,7 @@ internal sealed class FakeDeviceHost(params ScreenState[] screenStates) : IDevic
 
     public Task<DeviceFingerprint> WriteDeviceFingerprintAsync()
     {
+        WriteDeviceFingerprintCallCount++;
         if (DeviceFingerprintException is not null)
         {
             throw DeviceFingerprintException;

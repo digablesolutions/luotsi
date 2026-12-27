@@ -1,3 +1,4 @@
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Infrastructure.Contracts;
 
 namespace Luotsi.Cli.Scenarios;
@@ -15,10 +16,15 @@ internal sealed class ScenarioExecutorFactory(
     private readonly IScenarioTemplateResolver _templateResolver = templateResolver ?? throw new ArgumentNullException(nameof(templateResolver));
     private readonly IScenarioMetricsCollector _metricsCollector = metricsCollector ?? throw new ArgumentNullException(nameof(metricsCollector));
 
+    internal IFileSystem FileSystem => _fileSystem;
+
+    internal TimeProvider TimeProvider => _timeProvider;
+
     public ScenarioExecutor Create(
         IScenarioActionHost actionHost,
         IScenarioEventSink? eventSink = null,
-        ScenarioFailureArtifactCapturePolicy failureArtifactCapturePolicy = ScenarioFailureArtifactCapturePolicy.Failure)
+        ScenarioFailureArtifactCapturePolicy failureArtifactCapturePolicy = ScenarioFailureArtifactCapturePolicy.Failure,
+        ActionPermissionEvaluator? permissionEvaluator = null)
     {
         ArgumentNullException.ThrowIfNull(actionHost);
         return new ScenarioExecutor(
@@ -31,6 +37,7 @@ internal sealed class ScenarioExecutorFactory(
             _templateResolver,
             eventSink,
             failureArtifactCapturePolicy,
-            _metricsCollector);
+            _metricsCollector,
+            permissionEvaluator);
     }
 }

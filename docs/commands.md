@@ -352,6 +352,19 @@ Scenario runner flags:
 - `--device-pool <pool>` and `--require-capabilities <csv>` apply the same lab admission contract during `run` allocation. Devices can satisfy capabilities from durable `lab inventory` registration plus inferred live facts such as `adb`, transport, type, and `model:<model>`.
 - `--ci-policy off|advisory|enforced` controls whether Luotsi only emits the CI policy (`advisory`) or also applies its recommended exit code directly (`enforced`). `--device-health-window-days`, `--retry-budget`, and `--pass-threshold` control the rolling registry window, auto-quarantine threshold, and recovery threshold for device trust.
 
+### Device-boundary action permissions
+
+`run`, `inspect`, and `discover` support host-side action permission enforcement before any device mutation executes:
+
+- `--policy-mode permissive|restricted|unattended` (default `permissive`; `--restricted` is shorthand for `--policy-mode restricted`).
+- `--allow-high-impact` explicitly grants consent for `high_impact` actions (such as `typeText`, `typePin`, `startUri`, `forceStop`, `clear`, `grantPermission`, `revokePermission`) when running under `restricted` or `unattended` policy.
+- `--allow-packages <csv>` restricts device actions and live foreground-package probes to the listed Android package names.
+- `--allow-actions <csv>` and `--deny-actions <csv>` specify explicit action allowlists and denylists.
+- `--max-policy-actions <n>` and `--max-policy-duration-sec <seconds>` cap mutating device actions and policy wall-clock duration.
+- `--action-policy <file.json>` loads policy defaults from JSON before CLI overrides.
+
+Denied actions fail before touching the device, emit `error.category: "policy_denied"` with `continuation.outcome: "needs_input"`, skip post-denial failure capture/teardown, and write a redacted `action-policy-audit.json` artifact whenever a policy is enforced.
+
 ---
 
 ## Output Envelopes
@@ -373,6 +386,7 @@ Common `error.category` values currently include:
 | Category | Typical meaning |
 |---|---|
 | `usage_error` | The command line or scenario input is invalid |
+| `policy_denied` | An action permission policy blocked an unapproved, out-of-scope, or over-budget device action |
 | `log_wait_timeout` | A `wait-log` operation timed out |
 | `oracle_timeout` | A semantic telemetry wait such as `wait-step` or `wait-action-ready` timed out |
 | `configuration_error` | Host, adb, device-availability, helper, or environment setup is not ready |
