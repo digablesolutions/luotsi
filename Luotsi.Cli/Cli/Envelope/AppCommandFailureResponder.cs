@@ -1,4 +1,5 @@
 using Luotsi.Cli.Cli.Composition;
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Models;
 using Luotsi.Cli.Scenarios;
@@ -29,7 +30,10 @@ internal sealed class AppCommandFailureResponder(AppCommandEnvelopeWriter envelo
 
         var failure = exception as ICommandFailureDetails;
         var failureData = failure?.DataPayload;
-        if (failureData is null && context.Runner is not null)
+        if (failureData is null &&
+            context.Runner is not null &&
+            exception is not ActionPermissionDeniedException &&
+            !string.Equals(failure?.CategoryOverride, "policy_denied", StringComparison.OrdinalIgnoreCase))
         {
             failureData = await context.Runner.CaptureFailureArtifactsAsync(
                 new FailureCaptureRequest("command", command, null, null, null, command),

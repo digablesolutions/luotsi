@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Infrastructure.Contracts;
 using Luotsi.Cli.Models;
@@ -143,7 +144,13 @@ internal sealed class AndroidUiInteractionService(
     {
         var escaped = text.Replace("%", "%25", StringComparison.Ordinal).Replace(" ", "%s", StringComparison.Ordinal);
         var result = await _adb.ShellAsync($"input text {ShellQuote(escaped)}").ConfigureAwait(false);
-        result.EnsureSuccess("type text failed");
+        EnsureSuccessRedacted(
+            result,
+            "type text failed",
+            $"adb shell input text {ActionPermissionEvaluator.RedactSensitiveValue(text)}",
+            ActionPermissionEvaluator.RedactSensitiveValue(text)!,
+            text,
+            escaped);
         _screenStateReadModel.InvalidateUiReadCaches();
         return new TypeTextResult(text);
     }
@@ -311,7 +318,12 @@ internal sealed class AndroidUiInteractionService(
             }
 
             var result = await _adb.ShellAsync($"input keyevent KEYCODE_{digit}").ConfigureAwait(false);
-            result.EnsureSuccess("type pin failed");
+            EnsureSuccessRedacted(
+                result,
+                "type pin failed",
+                "adb shell input keyevent KEYCODE_[REDACTED]",
+                "KEYCODE_[REDACTED]",
+                $"KEYCODE_{digit}");
 
             if (validatedPerDigitDelayMs > 0)
             {
@@ -486,6 +498,36 @@ internal sealed class AndroidUiInteractionService(
     private static int RequirePositive(int value, string message) => value <= 0 ? throw new UsageException(message) : value;
 
     private static int RequireNonNegative(int value, string message) => value < 0 ? throw new UsageException(message) : value;
+
+    private static void EnsureSuccessRedacted(
+        AdbCommandResult result,
+        string message,
+        string redactedInvocation,
+        string replacement,
+        params string[] sensitiveValues)
+    {
+        if (result.ExitCode == 0)
+        {
+            return;
+        }
+
+        var detail = string.IsNullOrWhiteSpace(result.Stderr) ? result.Stdout : result.Stderr;
+        if (!string.IsNullOrEmpty(detail))
+        {
+            foreach (var sensitive in sensitiveValues)
+            {
+                if (!string.IsNullOrEmpty(sensitive))
+                {
+                    detail = detail.Replace(sensitive, replacement, StringComparison.Ordinal);
+                }
+            }
+        }
+
+        var retryDetail = result.Retry is null
+            ? string.Empty
+            : $" Retried once after {result.Retry.Reason}; recovery actions: {string.Join(", ", result.Retry.RecoveryActions.Select(static action => $"{action.Command} => {action.ExitCode}"))}.";
+        throw new InvalidOperationException($"{message}: `{redactedInvocation}` exited {result.ExitCode}. {detail}{retryDetail}".Trim());
+    }
 
     private static string ShellQuote(string value) => "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 

@@ -1,3 +1,4 @@
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Errors;
 
 namespace Luotsi.Cli.Scenarios;
@@ -28,6 +29,10 @@ internal sealed class ScenarioBatchExecutor(
             {
                 failedCount++;
                 results.Add(CreateFailureResult(scenario, ex));
+                if (IsSessionAbortingPolicyDenial(ex))
+                {
+                    break;
+                }
             }
         }
 
@@ -49,6 +54,18 @@ internal sealed class ScenarioBatchExecutor(
             Metrics = _metricsCollector.CollectBatch(new ScenarioBatchMetricContext(result)),
             Governance = ScenarioGovernanceClassifier.FromBatch(result)
         };
+    }
+
+    private static bool IsSessionAbortingPolicyDenial(Exception exception)
+    {
+        var denial = exception switch
+        {
+            ActionPermissionDeniedException denied => denied.DenialResult,
+            ScenarioStepFailureException { InnerException: ActionPermissionDeniedException denied } => denied.DenialResult,
+            _ => null
+        };
+
+        return denial?.ReasonCode is "action_budget_exceeded" or "duration_budget_exceeded" or "stale_target";
     }
 
     private static ScenarioBatchItemResult CreateFailureResult(ScenarioCatalogEntry scenario, Exception exception)

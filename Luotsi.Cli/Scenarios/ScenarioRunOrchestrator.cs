@@ -1,4 +1,5 @@
 using Luotsi.Cli.Artifacts;
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Infrastructure.Contracts;
 
@@ -30,6 +31,7 @@ internal sealed class ScenarioRunOrchestrator(
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        _ = ResolvePermissionPolicy(configuration);
         await using var runEvents = _scenarioRunEventCoordinatorFactory.Create(configuration.EventsJsonlPath, artifacts, file, configuration.ProgressMode);
         var runReports = _scenarioRunReportCoordinatorFactory.Create(configuration, artifacts);
         return await RunFileCoreAsync(
@@ -48,6 +50,7 @@ internal sealed class ScenarioRunOrchestrator(
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        _ = ResolvePermissionPolicy(configuration);
         await using var runEvents = _scenarioRunEventCoordinatorFactory.Create(configuration.EventsJsonlPath, artifacts, query.Path, configuration.ProgressMode);
         var runReports = _scenarioRunReportCoordinatorFactory.Create(configuration, artifacts);
         return await RunPathCoreAsync(
@@ -64,6 +67,7 @@ internal sealed class ScenarioRunOrchestrator(
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        _ = ResolvePermissionPolicy(configuration);
         await using var runEvents = _scenarioRunEventCoordinatorFactory.Create(configuration.EventsJsonlPath, progressMode: configuration.ProgressMode);
         var runReports = _scenarioRunReportCoordinatorFactory.Create(configuration);
         return await ExecuteFileAsync(
@@ -84,6 +88,7 @@ internal sealed class ScenarioRunOrchestrator(
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        _ = ResolvePermissionPolicy(configuration);
         await using var runEvents = _scenarioRunEventCoordinatorFactory.Create(configuration.EventsJsonlPath, progressMode: configuration.ProgressMode);
         var runReports = _scenarioRunReportCoordinatorFactory.Create(configuration);
         var preparedPlan = await PlanPathAsync(query, runEvents, runReports, () => _runPlanner.CreateAsync(query)).ConfigureAwait(false);
@@ -100,6 +105,12 @@ internal sealed class ScenarioRunOrchestrator(
             }).ConfigureAwait(false);
     }
 
+    internal ActionPermissionPolicy ResolvePermissionPolicy(ScenarioRunConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        return configuration.ResolvePermissionPolicy(_scenarioExecutorFactory.FileSystem);
+    }
+
     private async Task<ScenarioRunResult> RunFileCoreAsync(
         string file,
         IDeviceHost runner,
@@ -114,21 +125,47 @@ internal sealed class ScenarioRunOrchestrator(
             runReports,
             async sink =>
             {
-                var allocation = await _deviceAllocator.AllocateAsync(runner, configuration).ConfigureAwait(false);
+                var permissionPolicy = configuration.ResolvePermissionPolicy(_scenarioExecutorFactory.FileSystem);
+                var permissionEvaluator = new ActionPermissionEvaluator(permissionPolicy, _scenarioExecutorFactory.TimeProvider);
+                var executor = _scenarioExecutorFactory.Create(
+                    runner,
+                    sink,
+                    configuration.FailureArtifactCapturePolicy,
+                    permissionEvaluator);
                 try
                 {
-                    var result = await _scenarioExecutorFactory.Create(runner, sink, configuration.FailureArtifactCapturePolicy).RunAsync(file).ConfigureAwait(false);
-                    return await _governancePolicyCoordinator.ApplyAsync(
-                        AttachArtifactCommands(AttachProgressMode(ScenarioMetadataCompatibility.Attach(result, allocation), configuration), artifacts),
+                    if (permissionPolicy.IsEnforced)
+                    {
+                        await executor.ValidatePermissionsPreRunAsync(file).ConfigureAwait(false);
+                    }
+
+                    var allocation = await _deviceAllocator.AllocateAsync(runner, configuration).ConfigureAwait(false);
+                    try
+                    {
+                        var result = await executor.RunAsync(file).ConfigureAwait(false);
+                        return await _governancePolicyCoordinator.ApplyAsync(
+                            AttachArtifactCommands(AttachProgressMode(ScenarioMetadataCompatibility.Attach(result, allocation), configuration), artifacts),
+                            configuration,
+                            artifacts).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (!IsFatalException(ex) && ex is not UsageException)
+                    {
+                        throw await _governancePolicyCoordinator.ApplyAsync(
+                            ScenarioFailureDetails.AttachDeviceAllocation(ex, allocation),
+                            configuration,
+                            artifacts).ConfigureAwait(false);
+                    }
+                }
+                catch (ActionPermissionDeniedException ex)
+                {
+                    throw await _governancePolicyCoordinator.ApplyAsync(
+                        ex,
                         configuration,
                         artifacts).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (!IsFatalException(ex) && ex is not UsageException)
+                finally
                 {
-                    throw await _governancePolicyCoordinator.ApplyAsync(
-                        ScenarioFailureDetails.AttachDeviceAllocation(ex, allocation),
-                        configuration,
-                        artifacts).ConfigureAwait(false);
+                    await permissionEvaluator.PersistAuditAsync(artifacts, "run").ConfigureAwait(false);
                 }
             }).ConfigureAwait(false);
     }
@@ -148,23 +185,77 @@ internal sealed class ScenarioRunOrchestrator(
             runReports,
             async sink =>
             {
-                var allocation = await _deviceAllocator.AllocateAsync(runner, configuration).ConfigureAwait(false);
+                var permissionPolicy = configuration.ResolvePermissionPolicy(_scenarioExecutorFactory.FileSystem);
+                var permissionEvaluator = new ActionPermissionEvaluator(permissionPolicy, _scenarioExecutorFactory.TimeProvider);
+                var batchExecutor = _scenarioBatchExecutorFactory.Create(
+                    runner,
+                    sink,
+                    configuration.FailureArtifactCapturePolicy,
+                    permissionEvaluator);
                 try
                 {
-                    var result = await _scenarioBatchExecutorFactory.Create(runner, sink, configuration.FailureArtifactCapturePolicy).RunAsync(preparedPlan).ConfigureAwait(false);
-                    return await _governancePolicyCoordinator.ApplyAsync(
-                        AttachArtifactCommands(AttachProgressMode(ScenarioMetadataCompatibility.Attach(result, allocation), configuration), artifacts),
-                        configuration,
-                        artifacts).ConfigureAwait(false);
+                    var shouldAllocate = true;
+                    if (permissionPolicy.IsEnforced && preparedPlan.SelectedScenarios.Count > 0)
+                    {
+                        var preCheckEvaluator = new ActionPermissionEvaluator(permissionPolicy, _scenarioExecutorFactory.TimeProvider);
+                        var preCheckExecutor = _scenarioExecutorFactory.Create(
+                            runner,
+                            sink,
+                            configuration.FailureArtifactCapturePolicy,
+                            preCheckEvaluator);
+                        shouldAllocate = await HasAnyPermittedScenarioAsync(preCheckExecutor, preparedPlan.SelectedScenarios).ConfigureAwait(false);
+                    }
+
+                    var allocation = shouldAllocate
+                        ? await _deviceAllocator.AllocateAsync(runner, configuration).ConfigureAwait(false)
+                        : null;
+                    try
+                    {
+                        var result = await batchExecutor.RunAsync(preparedPlan).ConfigureAwait(false);
+                        var updated = allocation is null ? result : ScenarioMetadataCompatibility.Attach(result, allocation);
+                        return await _governancePolicyCoordinator.ApplyAsync(
+                            AttachArtifactCommands(AttachProgressMode(updated, configuration), artifacts),
+                            configuration,
+                            artifacts).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (!IsFatalException(ex) && ex is not UsageException)
+                    {
+                        var failureException = allocation is null ? ex : ScenarioFailureDetails.AttachDeviceAllocation(ex, allocation);
+                        throw await _governancePolicyCoordinator.ApplyAsync(
+                            failureException,
+                            configuration,
+                            artifacts).ConfigureAwait(false);
+                    }
                 }
-                catch (Exception ex) when (!IsFatalException(ex) && ex is not UsageException)
+                finally
                 {
-                    throw await _governancePolicyCoordinator.ApplyAsync(
-                        ScenarioFailureDetails.AttachDeviceAllocation(ex, allocation),
-                        configuration,
-                        artifacts).ConfigureAwait(false);
+                    await permissionEvaluator.PersistAuditAsync(artifacts, "run").ConfigureAwait(false);
                 }
             }).ConfigureAwait(false);
+    }
+
+    private static async Task<bool> HasAnyPermittedScenarioAsync(
+        ScenarioExecutor preCheckExecutor,
+        IReadOnlyList<ScenarioCatalogEntry> scenarios)
+    {
+        foreach (var entry in scenarios)
+        {
+            try
+            {
+                await preCheckExecutor.ValidatePermissionsPreRunAsync(entry.File).ConfigureAwait(false);
+                return true;
+            }
+            catch (ActionPermissionDeniedException)
+            {
+                // Continue checking whether any scenario passes static pre-run policy checks.
+            }
+            catch (Exception ex) when (!IsFatalException(ex))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private Task<ScenarioRunResult> ExecuteFileAsync(

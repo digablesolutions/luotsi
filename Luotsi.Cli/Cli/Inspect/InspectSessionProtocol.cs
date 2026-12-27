@@ -52,7 +52,7 @@ internal sealed class InspectSessionProtocol(IConsoleIo console, Action<string>?
             started_at = startedAt
         });
 
-    public void WriteSessionEnded(string sessionId, string? requestId, DateTimeOffset endedAt, string reason, string root) =>
+    public void WriteSessionEnded(string sessionId, string? requestId, DateTimeOffset endedAt, string reason, string root, Envelope.CommandContinuation? continuation = null) =>
         WriteJsonLine(new
         {
             type = SessionEventTypes.Inspect.SessionEnded,
@@ -60,7 +60,7 @@ internal sealed class InspectSessionProtocol(IConsoleIo console, Action<string>?
             id = requestId,
             ended_at = endedAt,
             reason,
-            continuation = Envelope.CommandContinuation.Packet(root, inspect: true)
+            continuation = continuation ?? Envelope.CommandContinuation.Packet(root, inspect: true)
         });
 
     public void WriteProtocolError(string sessionId, DateTimeOffset receivedAt, string message, string rawLine) =>
@@ -73,7 +73,7 @@ internal sealed class InspectSessionProtocol(IConsoleIo console, Action<string>?
             raw_line = rawLine
         });
 
-    public void WriteCommandResult(string sessionId, string? requestId, string command, bool ok, DateTimeOffset startedAt, DateTimeOffset endedAt, object? data = null, ErrorInfo? error = null, ScreenElementSelector? selector = null) =>
+    public void WriteCommandResult(string sessionId, string? requestId, string command, bool ok, DateTimeOffset startedAt, DateTimeOffset endedAt, object? data = null, ErrorInfo? error = null, ScreenElementSelector? selector = null, Envelope.CommandContinuation? continuation = null) =>
         WriteJsonLine(new
         {
             type = SessionEventTypes.Inspect.CommandResult,
@@ -85,7 +85,8 @@ internal sealed class InspectSessionProtocol(IConsoleIo console, Action<string>?
             ended_at = endedAt,
             selector,
             data,
-            error
+            error,
+            continuation
         });
 
     public void WriteStateSnapshot(string sessionId, string? requestId, ScreenState state, InspectScreenStateDelta? delta = null) =>

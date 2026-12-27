@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Luotsi.Cli.Artifacts;
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Infrastructure.Contracts;
 using Luotsi.Cli.Infrastructure.Serialization;
@@ -43,6 +44,12 @@ internal sealed class DiscoveryCommandService(IFileSystem fileSystem, TimeProvid
         var maxDepth = options.Int("max-depth", DefaultMaxDepth);
         var postTapDelayMs = options.Int("post-tap-delay-ms", DefaultPostTapDelayMs);
         var policy = DiscoveryPolicy.FromOptions(options);
+        var actionPolicy = ActionPermissionPolicy.FromOptions(options, _fileSystem);
+        if (actionPolicy.IsEnforced && actionPolicy.Mode != ActionPolicyMode.Permissive && actionPolicy.AllowedPackages.Count == 0)
+        {
+            actionPolicy = actionPolicy.WithDefaultTargetPackageIfUnset(packageName);
+        }
+
         if (maxActions <= 0)
         {
             throw new UsageException("Option --max-actions must be greater than zero.");
@@ -60,6 +67,7 @@ internal sealed class DiscoveryCommandService(IFileSystem fileSystem, TimeProvid
 
         var startedAt = _timeProvider.GetUtcNow();
         var deadline = startedAt.Add(budget);
+        var permissionEvaluator = new ActionPermissionEvaluator(actionPolicy, _timeProvider);
         using var replay = new DiscoveryReplayRecorder(artifacts, packageName, startedAt);
         var events = new DiscoveryEventLog(_timeProvider, replay.Record);
         var screens = new DiscoveryScreenRegistry(_planner, policy);
@@ -72,6 +80,7 @@ internal sealed class DiscoveryCommandService(IFileSystem fileSystem, TimeProvid
         DiscoveryScreenObservation? currentScreen = null;
         var stopReason = "completed";
         PreflightResult? readiness = null;
+        var eventsWritten = false;
 
         events.Add("discovery_started", new Dictionary<string, object?>
         {
@@ -84,155 +93,168 @@ internal sealed class DiscoveryCommandService(IFileSystem fileSystem, TimeProvid
             ["artifact_root"] = artifacts.Root
         });
 
-        if (!options.HasFlag("no-start"))
+        try
         {
-            var start = await runner.StartAppAsync(packageName, activity, wait: activity is not null && options.HasFlag("wait")).ConfigureAwait(false);
-            events.Add("app_started", new Dictionary<string, object?>
+            if (!options.HasFlag("no-start"))
             {
-                ["package"] = start.Package,
-                ["activity"] = start.Activity,
-                ["component"] = start.Component,
-                ["wait"] = start.Wait
+                await permissionEvaluator.EvaluateAsync(
+                    new ActionPermissionRequest(
+                        "startApp",
+                        ActionEffectClass.AppOrDeviceChange,
+                        TargetsDevice: true,
+                        Boundary: "discover",
+                        TargetPackage: packageName,
+                        RedactedSummary: $"package={packageName}",
+                        SkipForegroundProbe: true,
+                        RequiresExplicitTargetPackage: true)).ConfigureAwait(false);
+                var start = await runner.StartAppAsync(packageName, activity, wait: activity is not null && options.HasFlag("wait")).ConfigureAwait(false);
+                events.Add("app_started", new Dictionary<string, object?>
+                {
+                    ["package"] = start.Package,
+                    ["activity"] = start.Activity,
+                    ["component"] = start.Component,
+                    ["wait"] = start.Wait
+                });
+            }
+
+            await permissionEvaluator.EvaluateAsync(
+                new ActionPermissionRequest(
+                    "preflight",
+                    ActionEffectClass.ReadOnly,
+                    TargetsDevice: true,
+                    Boundary: "discover",
+                    TargetPackage: packageName,
+                    RedactedSummary: $"package={packageName}")).ConfigureAwait(false);
+            readiness = await runner.PreflightAsync(packageName).ConfigureAwait(false);
+            events.Add("device_ready", new Dictionary<string, object?>
+            {
+                ["serial"] = readiness.Serial,
+                ["model"] = readiness.Model,
+                ["android_release"] = readiness.AndroidRelease,
+                ["sdk"] = readiness.Sdk,
+                ["current_focus"] = readiness.CurrentFocus,
+                ["foreground_package"] = readiness.ForegroundPackage,
+                ["display_width"] = readiness.DisplayWidth,
+                ["display_height"] = readiness.DisplayHeight,
+                ["display_orientation"] = readiness.DisplayOrientation
             });
-        }
 
-        readiness = await runner.PreflightAsync(packageName).ConfigureAwait(false);
-        events.Add("device_ready", new Dictionary<string, object?>
-        {
-            ["serial"] = readiness.Serial,
-            ["model"] = readiness.Model,
-            ["android_release"] = readiness.AndroidRelease,
-            ["sdk"] = readiness.Sdk,
-            ["current_focus"] = readiness.CurrentFocus,
-            ["foreground_package"] = readiness.ForegroundPackage,
-            ["display_width"] = readiness.DisplayWidth,
-            ["display_height"] = readiness.DisplayHeight,
-            ["display_orientation"] = readiness.DisplayOrientation
-        });
-
-        async Task<DiscoveryScreenObservation?> TryReadScreenAsync(string? afterActionId = null)
-        {
-            try
+            async Task<DiscoveryScreenObservation?> TryReadScreenAsync(string? afterActionId = null)
             {
-                return screens.Observe(await runner.GetScreenStateAsync().ConfigureAwait(false));
-            }
-            catch (JsonException ex)
-            {
-                stopReason = AddScreenStateFailure(events, ex, afterActionId);
-                return null;
-            }
-            catch (InvalidOperationException ex)
-            {
-                stopReason = AddScreenStateFailure(events, ex, afterActionId);
-                return null;
-            }
-            catch (TimeoutException ex)
-            {
-                stopReason = AddScreenStateFailure(events, ex, afterActionId);
-                return null;
-            }
-            catch (IOException ex)
-            {
-                stopReason = AddScreenStateFailure(events, ex, afterActionId);
-                return null;
-            }
-        }
-
-        async Task<bool> TryBacktrackAsync(string fromScreenId, string toScreenId, string reason)
-        {
-            try
-            {
-                var back = await runner.KeyEventAsync("KEYCODE_BACK").ConfigureAwait(false);
-                var backtrackEvent = AddBacktrackPassed(events, fromScreenId, toScreenId, back, reason);
-                scenarioOperations.Add(new DiscoveryScenarioBacktrackOperation(fromScreenId, toScreenId, backtrackEvent.EventId));
-                return true;
-            }
-            catch (UsageException ex)
-            {
-                stopReason = AddBacktrackFailure(events, fromScreenId, toScreenId, ex, reason);
-                return false;
-            }
-            catch (InvalidOperationException ex)
-            {
-                stopReason = AddBacktrackFailure(events, fromScreenId, toScreenId, ex, reason);
-                return false;
-            }
-            catch (TimeoutException ex)
-            {
-                stopReason = AddBacktrackFailure(events, fromScreenId, toScreenId, ex, reason);
-                return false;
-            }
-            catch (IOException ex)
-            {
-                stopReason = AddBacktrackFailure(events, fromScreenId, toScreenId, ex, reason);
-                return false;
-            }
-        }
-
-        while (true)
-        {
-            if (attemptedActionKeys.Count >= maxActions)
-            {
-                stopReason = "action_limit_reached";
-                break;
+                try
+                {
+                    return screens.Observe(await runner.GetScreenStateAsync().ConfigureAwait(false));
+                }
+                catch (JsonException ex)
+                {
+                    stopReason = AddScreenStateFailure(events, ex, afterActionId);
+                    return null;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    stopReason = AddScreenStateFailure(events, ex, afterActionId);
+                    return null;
+                }
+                catch (TimeoutException ex)
+                {
+                    stopReason = AddScreenStateFailure(events, ex, afterActionId);
+                    return null;
+                }
+                catch (IOException ex)
+                {
+                    stopReason = AddScreenStateFailure(events, ex, afterActionId);
+                    return null;
+                }
             }
 
-            if (_timeProvider.GetUtcNow() >= deadline)
+            async Task<bool> TryBacktrackAsync(string fromScreenId, string toScreenId, string reason)
             {
-                stopReason = "budget_expired";
-                break;
+                await permissionEvaluator.EvaluateAsync(
+                    new ActionPermissionRequest(
+                        "keyevent",
+                        ActionEffectClass.AppOrDeviceChange,
+                        TargetsDevice: true,
+                        Boundary: "discover",
+                        TargetPackage: null,
+                        RedactedSummary: "code=KEYCODE_BACK",
+                        RequiresLiveForegroundPackage: true),
+                    () => runner.TryGetForegroundPackageAsync()).ConfigureAwait(false);
+
+                try
+                {
+                    var back = await runner.KeyEventAsync("KEYCODE_BACK").ConfigureAwait(false);
+                    var backtrackEvent = AddBacktrackPassed(events, fromScreenId, toScreenId, back, reason);
+                    scenarioOperations.Add(new DiscoveryScenarioBacktrackOperation(fromScreenId, toScreenId, backtrackEvent.EventId));
+                    return true;
+                }
+                catch (UsageException ex)
+                {
+                    stopReason = AddBacktrackFailure(events, fromScreenId, toScreenId, ex, reason);
+                    return false;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    stopReason = AddBacktrackFailure(events, fromScreenId, toScreenId, ex, reason);
+                    return false;
+                }
+                catch (TimeoutException ex)
+                {
+                    stopReason = AddBacktrackFailure(events, fromScreenId, toScreenId, ex, reason);
+                    return false;
+                }
+                catch (IOException ex)
+                {
+                    stopReason = AddBacktrackFailure(events, fromScreenId, toScreenId, ex, reason);
+                    return false;
+                }
             }
 
-            if (currentScreen is null)
+            while (true)
             {
-                currentScreen = await TryReadScreenAsync().ConfigureAwait(false);
+                if (attemptedActionKeys.Count >= maxActions)
+                {
+                    stopReason = "action_limit_reached";
+                    break;
+                }
+
+                if (_timeProvider.GetUtcNow() >= deadline)
+                {
+                    stopReason = "budget_expired";
+                    break;
+                }
+
                 if (currentScreen is null)
                 {
-                    break;
+                    currentScreen = await TryReadScreenAsync().ConfigureAwait(false);
+                    if (currentScreen is null)
+                    {
+                        break;
+                    }
+
+                    if (activePath.Count == 0)
+                    {
+                        activePath.Add(currentScreen.Screen.Id);
+                    }
+                    else
+                    {
+                        activePath[^1] = currentScreen.Screen.Id;
+                    }
+
+                    AddScreenObserved(events, currentScreen);
+                    AddSkippedActions(events, currentScreen);
                 }
 
-                if (activePath.Count == 0)
+                if (currentDepth >= maxDepth)
                 {
-                    activePath.Add(currentScreen.Screen.Id);
-                }
-                else
-                {
-                    activePath[^1] = currentScreen.Screen.Id;
-                }
+                    if (currentDepth == 0)
+                    {
+                        stopReason = "depth_limit_reached";
+                        break;
+                    }
 
-                AddScreenObserved(events, currentScreen);
-                AddSkippedActions(events, currentScreen);
-            }
-
-            if (currentDepth >= maxDepth)
-            {
-                if (currentDepth == 0)
-                {
-                    stopReason = "depth_limit_reached";
-                    break;
-                }
-
-                var fromScreenId = activePath[^1];
-                var toScreenId = activePath[^2];
-                if (!await TryBacktrackAsync(fromScreenId, toScreenId, "depth_limit_reached").ConfigureAwait(false))
-                {
-                    break;
-                }
-
-                currentDepth--;
-                activePath.RemoveAt(activePath.Count - 1);
-                currentScreen = null;
-                continue;
-            }
-
-            var action = _planner.SelectNextAction(currentScreen.Screen, attemptedActionKeys);
-            if (action is null)
-            {
-                if (currentDepth > 0)
-                {
                     var fromScreenId = activePath[^1];
                     var toScreenId = activePath[^2];
-                    if (!await TryBacktrackAsync(fromScreenId, toScreenId, "screen_exhausted").ConfigureAwait(false))
+                    if (!await TryBacktrackAsync(fromScreenId, toScreenId, "depth_limit_reached").ConfigureAwait(false))
                     {
                         break;
                     }
@@ -243,198 +265,260 @@ internal sealed class DiscoveryCommandService(IFileSystem fileSystem, TimeProvid
                     continue;
                 }
 
-                stopReason = "no_new_actions";
-                break;
-            }
+                var action = _planner.SelectNextAction(currentScreen.Screen, attemptedActionKeys);
+                if (action is null)
+                {
+                    if (currentDepth > 0)
+                    {
+                        var fromScreenId = activePath[^1];
+                        var toScreenId = activePath[^2];
+                        if (!await TryBacktrackAsync(fromScreenId, toScreenId, "screen_exhausted").ConfigureAwait(false))
+                        {
+                            break;
+                        }
 
-            attemptedActionKeys.Add(action.Key);
-            var actionSelected = events.Add("action_selected", new Dictionary<string, object?>
-            {
-                ["screen_id"] = currentScreen.Screen.Id,
-                ["action_id"] = action.Id,
-                ["label"] = action.Label,
-                ["source"] = action.Source,
-                ["x"] = action.X,
-                ["y"] = action.Y,
-                ["confidence"] = action.Confidence
-            });
+                        currentDepth--;
+                        activePath.RemoveAt(activePath.Count - 1);
+                        currentScreen = null;
+                        continue;
+                    }
 
-            try
-            {
-                var actionResult = await runner.TapPointAsync(action.Label, action.X, action.Y, null, null, postTapDelayMs).ConfigureAwait(false);
-                events.Add("action_result", new Dictionary<string, object?>
+                    stopReason = "no_new_actions";
+                    break;
+                }
+
+                await permissionEvaluator.EvaluateAsync(
+                    new ActionPermissionRequest(
+                        "tapPoint",
+                        ActionEffectClass.AppOrDeviceChange,
+                        TargetsDevice: true,
+                        Boundary: "discover",
+                        TargetPackage: null,
+                        RedactedSummary: $"label={action.Label}",
+                        RequiresLiveForegroundPackage: true),
+                    () => runner.TryGetForegroundPackageAsync()).ConfigureAwait(false);
+
+                attemptedActionKeys.Add(action.Key);
+                var actionSelected = events.Add("action_selected", new Dictionary<string, object?>
                 {
                     ["screen_id"] = currentScreen.Screen.Id,
                     ["action_id"] = action.Id,
-                    ["selected_event_id"] = actionSelected.EventId,
                     ["label"] = action.Label,
+                    ["source"] = action.Source,
                     ["x"] = action.X,
                     ["y"] = action.Y,
-                    ["post_tap_delay_ms"] = postTapDelayMs,
-                    ["status"] = "passed",
-                    ["result"] = actionResult
+                    ["confidence"] = action.Confidence
                 });
-            }
-            catch (UsageException ex)
-            {
-                stopReason = AddActionFailure(events, currentScreen, action, actionSelected, postTapDelayMs, ex);
-                break;
-            }
-            catch (InvalidOperationException ex)
-            {
-                stopReason = AddActionFailure(events, currentScreen, action, actionSelected, postTapDelayMs, ex);
-                break;
-            }
-            catch (TimeoutException ex)
-            {
-                stopReason = AddActionFailure(events, currentScreen, action, actionSelected, postTapDelayMs, ex);
-                break;
-            }
-            catch (IOException ex)
-            {
-                stopReason = AddActionFailure(events, currentScreen, action, actionSelected, postTapDelayMs, ex);
-                break;
+
+                try
+                {
+                    var actionResult = await runner.TapPointAsync(action.Label, action.X, action.Y, null, null, postTapDelayMs).ConfigureAwait(false);
+                    events.Add("action_result", new Dictionary<string, object?>
+                    {
+                        ["screen_id"] = currentScreen.Screen.Id,
+                        ["action_id"] = action.Id,
+                        ["selected_event_id"] = actionSelected.EventId,
+                        ["label"] = action.Label,
+                        ["x"] = action.X,
+                        ["y"] = action.Y,
+                        ["post_tap_delay_ms"] = postTapDelayMs,
+                        ["status"] = "passed",
+                        ["result"] = actionResult
+                    });
+                }
+                catch (UsageException ex)
+                {
+                    stopReason = AddActionFailure(events, currentScreen, action, actionSelected, postTapDelayMs, ex);
+                    break;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    stopReason = AddActionFailure(events, currentScreen, action, actionSelected, postTapDelayMs, ex);
+                    break;
+                }
+                catch (TimeoutException ex)
+                {
+                    stopReason = AddActionFailure(events, currentScreen, action, actionSelected, postTapDelayMs, ex);
+                    break;
+                }
+                catch (IOException ex)
+                {
+                    stopReason = AddActionFailure(events, currentScreen, action, actionSelected, postTapDelayMs, ex);
+                    break;
+                }
+
+                await permissionEvaluator.EnsureForegroundPackageAllowedAsync(
+                    "discover",
+                    "tapPoint",
+                    ActionEffectClass.AppOrDeviceChange,
+                    packageName,
+                    () => runner.TryGetForegroundPackageAsync()).ConfigureAwait(false);
+
+                var nextScreen = await TryReadScreenAsync(action.Id).ConfigureAwait(false);
+                if (nextScreen is null)
+                {
+                    break;
+                }
+
+                var transitionId = $"transition-{transitions.Count + 1:D3}";
+                var changed = !string.Equals(currentScreen.Screen.Id, nextScreen.Screen.Id, StringComparison.Ordinal);
+                transitions.Add(new DiscoveryMapTransition(
+                    transitionId,
+                    currentScreen.Screen.Id,
+                    nextScreen.Screen.Id,
+                    action.Id,
+                    changed,
+                    actionSelected.EventId));
+                successfulActions.Add(new DiscoveryExecutedAction(action, currentScreen.Screen.Id, nextScreen.Screen.Id, changed, actionSelected.EventId));
+                scenarioOperations.Add(new DiscoveryScenarioTapOperation(action, actionSelected.EventId));
+                events.Add("transition_observed", new Dictionary<string, object?>
+                {
+                    ["transition_id"] = transitionId,
+                    ["from_screen_id"] = currentScreen.Screen.Id,
+                    ["to_screen_id"] = nextScreen.Screen.Id,
+                    ["action_id"] = action.Id,
+                    ["changed"] = changed
+                });
+                AddScreenObserved(events, nextScreen);
+                AddSkippedActions(events, nextScreen);
+
+                if (!changed)
+                {
+                    currentScreen = nextScreen;
+                    continue;
+                }
+
+                if (!activePath.Contains(nextScreen.Screen.Id, StringComparer.Ordinal))
+                {
+                    currentDepth++;
+                    activePath.Add(nextScreen.Screen.Id);
+                    currentScreen = nextScreen;
+                    continue;
+                }
+
+                if (!await TryBacktrackAsync(nextScreen.Screen.Id, currentScreen.Screen.Id, "cycle_detected").ConfigureAwait(false))
+                {
+                    break;
+                }
+
+                currentScreen = null;
             }
 
-            var nextScreen = await TryReadScreenAsync(action.Id).ConfigureAwait(false);
-            if (nextScreen is null)
+            while (currentDepth > 0 && ShouldBacktrackAfterStop(stopReason))
             {
-                break;
+                var fromScreenId = activePath[^1];
+                var toScreenId = activePath[^2];
+                if (!await TryBacktrackAsync(fromScreenId, toScreenId, "run_ended").ConfigureAwait(false))
+                {
+                    break;
+                }
+
+                currentDepth--;
+                activePath.RemoveAt(activePath.Count - 1);
             }
 
-            var transitionId = $"transition-{transitions.Count + 1:D3}";
-            var changed = !string.Equals(currentScreen.Screen.Id, nextScreen.Screen.Id, StringComparison.Ordinal);
-            transitions.Add(new DiscoveryMapTransition(
-                transitionId,
-                currentScreen.Screen.Id,
-                nextScreen.Screen.Id,
-                action.Id,
-                changed,
-                actionSelected.EventId));
-            successfulActions.Add(new DiscoveryExecutedAction(action, currentScreen.Screen.Id, nextScreen.Screen.Id, changed, actionSelected.EventId));
-            scenarioOperations.Add(new DiscoveryScenarioTapOperation(action, actionSelected.EventId));
-            events.Add("transition_observed", new Dictionary<string, object?>
+            if (string.Equals(stopReason, "completed", StringComparison.Ordinal))
             {
-                ["transition_id"] = transitionId,
-                ["from_screen_id"] = currentScreen.Screen.Id,
-                ["to_screen_id"] = nextScreen.Screen.Id,
-                ["action_id"] = action.Id,
-                ["changed"] = changed
+                if (_timeProvider.GetUtcNow() >= deadline)
+                {
+                    stopReason = "budget_expired";
+                }
+                else if (attemptedActionKeys.Count >= maxActions)
+                {
+                    stopReason = "action_limit_reached";
+                }
+                else
+                {
+                    stopReason = "completed";
+                }
+            }
+
+            var scenarioCandidatePath = await WriteScenarioCandidateAsync(packageName, activity, readiness, artifacts, scenarioOperations, postTapDelayMs).ConfigureAwait(false);
+            var scenarioCandidates = new[]
+            {
+                new DiscoveryScenarioCandidateRecord(
+                    scenarioCandidatePath,
+                    successfulActions.Count,
+                    "review_required",
+                    successfulActions.Select(static action => action.SourceEventId).ToArray())
+            };
+            events.Add("scenario_candidate_generated", new Dictionary<string, object?>
+            {
+                ["path"] = scenarioCandidatePath,
+                ["step_source_count"] = scenarioOperations.Count,
+                ["source_action_count"] = successfulActions.Count,
+                ["review_status"] = "review_required"
             });
-            AddScreenObserved(events, nextScreen);
-            AddSkippedActions(events, nextScreen);
 
-            if (!changed)
+            var endedAt = _timeProvider.GetUtcNow();
+            events.Add("discovery_ended", new Dictionary<string, object?>
             {
-                currentScreen = nextScreen;
-                continue;
-            }
+                ["stop_reason"] = stopReason,
+                ["visited_screen_count"] = screens.Screens.Count,
+                ["attempted_action_count"] = attemptedActionKeys.Count,
+                ["duration_ms"] = (long)(endedAt - startedAt).TotalMilliseconds
+            });
+            await replay.PersistAsync(endedAt, stopReason, 0).ConfigureAwait(false);
 
-            if (!activePath.Contains(nextScreen.Screen.Id, StringComparer.Ordinal))
-            {
-                currentDepth++;
-                activePath.Add(nextScreen.Screen.Id);
-                currentScreen = nextScreen;
-                continue;
-            }
+            var map = new DiscoveryMap(
+                ResultSchemas.DiscoveryMap,
+                packageName,
+                activity,
+                startedAt,
+                endedAt,
+                (long)(endedAt - startedAt).TotalMilliseconds,
+                (long)budget.TotalMilliseconds,
+                maxActions,
+                maxDepth,
+                policy,
+                stopReason,
+                readiness,
+                screens.Screens,
+                transitions,
+                scenarioCandidates);
 
-            if (!await TryBacktrackAsync(nextScreen.Screen.Id, currentScreen.Screen.Id, "cycle_detected").ConfigureAwait(false))
-            {
-                break;
-            }
+            await WriteJsonFileAsync(Path.Join(artifacts.Root, MapFileName), map).ConfigureAwait(false);
+            await WriteEventsAsync(Path.Join(artifacts.Root, EventsFileName), events.Events).ConfigureAwait(false);
+            eventsWritten = true;
+            await permissionEvaluator.PersistAuditAsync(artifacts, "discover").ConfigureAwait(false);
+            await artifacts.RefreshIndexAsync().ConfigureAwait(false);
 
-            currentScreen = null;
+            var nextCommands = BuildNextCommands(artifacts.Root, scenarioCandidatePath);
+            return new DiscoveryRunResult(
+                ResultSchemas.DiscoveryResult,
+                artifacts.Root,
+                MapFileName,
+                EventsFileName,
+                [scenarioCandidatePath],
+                screens.Screens.Count,
+                attemptedActionKeys.Count,
+                maxDepth,
+                stopReason,
+                nextCommands);
         }
-
-        while (currentDepth > 0 && ShouldBacktrackAfterStop(stopReason))
+        catch (ActionPermissionDeniedException ex)
         {
-            var fromScreenId = activePath[^1];
-            var toScreenId = activePath[^2];
-            if (!await TryBacktrackAsync(fromScreenId, toScreenId, "run_ended").ConfigureAwait(false))
+            events.Add("policy_denied", new Dictionary<string, object?>
             {
-                break;
-            }
-
-            currentDepth--;
-            activePath.RemoveAt(activePath.Count - 1);
+                ["action"] = ex.DenialResult.Action,
+                ["effect_class"] = ex.DenialResult.EffectClass,
+                ["reason_code"] = ex.DenialResult.ReasonCode,
+                ["reason"] = ex.DenialResult.Reason,
+                ["target_package"] = ex.DenialResult.TargetPackage,
+                ["observed_foreground_package"] = ex.DenialResult.ObservedForegroundPackage,
+                ["redacted_summary"] = ex.DenialResult.RedactedSummary
+            });
+            throw;
         }
-
-        if (string.Equals(stopReason, "completed", StringComparison.Ordinal))
+        finally
         {
-            if (_timeProvider.GetUtcNow() >= deadline)
+            if (!eventsWritten)
             {
-                stopReason = "budget_expired";
+                await WriteEventsAsync(Path.Join(artifacts.Root, EventsFileName), events.Events).ConfigureAwait(false);
             }
-            else if (attemptedActionKeys.Count >= maxActions)
-            {
-                stopReason = "action_limit_reached";
-            }
-            else
-            {
-                stopReason = "completed";
-            }
+
+            await permissionEvaluator.PersistAuditAsync(artifacts, "discover").ConfigureAwait(false);
         }
-
-        var scenarioCandidatePath = await WriteScenarioCandidateAsync(packageName, activity, readiness, artifacts, scenarioOperations, postTapDelayMs).ConfigureAwait(false);
-        var scenarioCandidates = new[]
-        {
-            new DiscoveryScenarioCandidateRecord(
-                scenarioCandidatePath,
-                successfulActions.Count,
-                "review_required",
-                successfulActions.Select(static action => action.SourceEventId).ToArray())
-        };
-        events.Add("scenario_candidate_generated", new Dictionary<string, object?>
-        {
-            ["path"] = scenarioCandidatePath,
-            ["step_source_count"] = scenarioOperations.Count,
-            ["source_action_count"] = successfulActions.Count,
-            ["review_status"] = "review_required"
-        });
-
-        var endedAt = _timeProvider.GetUtcNow();
-        events.Add("discovery_ended", new Dictionary<string, object?>
-        {
-            ["stop_reason"] = stopReason,
-            ["visited_screen_count"] = screens.Screens.Count,
-            ["attempted_action_count"] = attemptedActionKeys.Count,
-            ["duration_ms"] = (long)(endedAt - startedAt).TotalMilliseconds
-        });
-        await replay.PersistAsync(endedAt, stopReason, 0).ConfigureAwait(false);
-
-        var map = new DiscoveryMap(
-            ResultSchemas.DiscoveryMap,
-            packageName,
-            activity,
-            startedAt,
-            endedAt,
-            (long)(endedAt - startedAt).TotalMilliseconds,
-            (long)budget.TotalMilliseconds,
-            maxActions,
-            maxDepth,
-            policy,
-            stopReason,
-            readiness,
-            screens.Screens,
-            transitions,
-            scenarioCandidates);
-
-        await WriteJsonFileAsync(Path.Join(artifacts.Root, MapFileName), map).ConfigureAwait(false);
-        await WriteEventsAsync(Path.Join(artifacts.Root, EventsFileName), events.Events).ConfigureAwait(false);
-        await artifacts.RefreshIndexAsync().ConfigureAwait(false);
-
-        var nextCommands = BuildNextCommands(artifacts.Root, scenarioCandidatePath);
-        return new DiscoveryRunResult(
-            ResultSchemas.DiscoveryResult,
-            artifacts.Root,
-            MapFileName,
-            EventsFileName,
-            [scenarioCandidatePath],
-            screens.Screens.Count,
-            attemptedActionKeys.Count,
-            maxDepth,
-            stopReason,
-            nextCommands);
     }
 
     private async Task<string> WriteScenarioCandidateAsync(

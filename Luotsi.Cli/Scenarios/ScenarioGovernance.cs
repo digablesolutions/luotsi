@@ -164,6 +164,18 @@ internal static class ScenarioGovernanceClassifier
                 "Inspect the failure capsule and compare this run against the latest healthy replay.");
         }
 
+        if (string.Equals(error.Category, "policy_denied", StringComparison.OrdinalIgnoreCase))
+        {
+            return new ScenarioGovernanceVerdict(
+                "policy_denied",
+                "high",
+                "The run was blocked by action permission policy before executing an unapproved or out-of-bounds action.",
+                false,
+                false,
+                false,
+                "Review the denied action and rerun with explicit consent or narrower policy constraints if intended.");
+        }
+
         if (string.Equals(error.Category, "usage_error", StringComparison.OrdinalIgnoreCase))
         {
             return new ScenarioGovernanceVerdict(

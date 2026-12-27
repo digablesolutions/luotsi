@@ -1,4 +1,6 @@
 using Luotsi.Cli.Artifacts;
+using Luotsi.Cli.Cli.Envelope;
+using Luotsi.Cli.Cli.Permissions;
 using Luotsi.Cli.Errors;
 using Luotsi.Cli.Infrastructure.Contracts;
 using Luotsi.Cli.Models;
@@ -12,16 +14,24 @@ internal sealed class InspectSession
     private readonly ArtifactSession _artifacts;
     private readonly InspectSessionProtocol _protocol;
     private readonly InspectSessionCommandDispatcher _commandDispatcher;
+    private readonly ActionPermissionEvaluator _permissionEvaluator;
     private readonly TimeProvider _timeProvider;
     private readonly string? _target;
     private SessionReplayArtifacts? _replayArtifacts;
 
-    public InspectSession(IDeviceHost deviceHost, ArtifactSession artifacts, IConsoleIo console, TimeProvider timeProvider, string? target = null)
+    public InspectSession(
+        IDeviceHost deviceHost,
+        ArtifactSession artifacts,
+        IConsoleIo console,
+        TimeProvider timeProvider,
+        string? target = null,
+        ActionPermissionPolicy? permissionPolicy = null)
     {
         _deviceHost = deviceHost ?? throw new ArgumentNullException(nameof(deviceHost));
         _artifacts = artifacts ?? throw new ArgumentNullException(nameof(artifacts));
-        _commandDispatcher = new InspectSessionCommandDispatcher(deviceHost);
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _permissionEvaluator = new ActionPermissionEvaluator(permissionPolicy, _timeProvider);
+        _commandDispatcher = new InspectSessionCommandDispatcher(deviceHost, _permissionEvaluator);
         _target = target;
         _protocol = new InspectSessionProtocol(console ?? throw new ArgumentNullException(nameof(console)), json => _replayArtifacts?.RecordSerializedEvent(json));
     }
@@ -123,6 +133,26 @@ internal sealed class InspectSession
                         }
                     }
                 }
+                catch (ActionPermissionDeniedException ex)
+                {
+                    var continuation = CommandContinuation.ForPolicyDenial(ex.DenialResult);
+                    _protocol.WriteCommandResult(
+                        sessionId,
+                        request.Id,
+                        normalizedCommand,
+                        false,
+                        startedAt,
+                        _timeProvider.GetUtcNow(),
+                        data: ex.DataPayload,
+                        error: ErrorInfo.From(ex, ex.CategoryOverride),
+                        selector: InspectSessionCommandDispatcher.TryCreateResultSelector(request, normalizedCommand),
+                        continuation: continuation);
+                    endedAt = _timeProvider.GetUtcNow();
+                    exitCode = 1;
+                    endReason = "policy_denied";
+                    _protocol.WriteSessionEnded(sessionId, request.Id, endedAt.Value, endReason, _artifacts.Root, continuation);
+                    return 1;
+                }
                 catch (Exception ex)
                 {
                     var category = ex is UsageException
@@ -150,6 +180,7 @@ internal sealed class InspectSession
         }
         finally
         {
+            await _permissionEvaluator.PersistAuditAsync(_artifacts, "inspect").ConfigureAwait(false);
             if (_replayArtifacts is not null)
             {
                 await _replayArtifacts.PersistAsync(endedAt ?? _timeProvider.GetUtcNow(), endReason, exitCode).ConfigureAwait(false);

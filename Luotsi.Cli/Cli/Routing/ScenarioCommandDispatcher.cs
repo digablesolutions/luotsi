@@ -62,6 +62,7 @@ internal sealed class ScenarioCommandDispatcher(
         ArgumentNullException.ThrowIfNull(options);
 
         var configuration = ScenarioRunConfiguration.Create(options, _environment);
+        _ = _scenarioRunOrchestrator.ResolvePermissionPolicy(configuration);
 
         if (!ScenarioQueryFactory.UsesCatalogExecution(options))
         {
