@@ -1,0 +1,27 @@
+{"type":"view_started","session_id":"view-001","started_at":"2026-06-01T12:20:00Z","device":"emulator-5554","headless":true,"read_only":false}
+{"type":"view_startup_phase","session_id":"view-001","occurred_at":"2026-06-01T12:20:00.100Z","phase":"connect","status":"completed","summary":"Connected to emulator-5554"}
+{"type":"view_diagnostic","session_id":"view-001","occurred_at":"2026-06-01T12:20:00.200Z","category":"transport","message":"Using screenrecord stream"}
+{"type":"view_stats","session_id":"view-001","observed_at":"2026-06-01T12:20:01Z","stats":{"decoded_frames":60,"presented_frames":60,"dropped_frames":0,"decode_fps":60.0,"present_fps":60.0,"end_to_end_latency_ms":45}}
+{"type":"view_share_started","session_id":"view-001","occurred_at":"2026-06-01T12:20:02Z","endpoint":"127.0.0.1:7777","observer_count":0}
+{"type":"view_share_client_connected","session_id":"view-001","occurred_at":"2026-06-01T12:20:03Z","endpoint":"127.0.0.1:7777","remote_endpoint":"127.0.0.1:54321","observer_count":1}
+{"type":"view_share_client_disconnected","session_id":"view-001","occurred_at":"2026-06-01T12:20:04Z","endpoint":"127.0.0.1:7777","remote_endpoint":"127.0.0.1:54321","observer_count":0}
+{"type":"view_reconnect_requested","session_id":"view-001","occurred_at":"2026-06-01T12:20:05Z","device":"emulator-5554","source":"shortcut"}
+{"type":"view_reconnected","session_id":"view-001","reconnected_at":"2026-06-01T12:20:06Z","device":"emulator-5554","capture_backend":"screencap","requested_capture_backend":"auto","connection":{"transport":"adb"}}
+{"type":"view_capture_backend_fallback","session_id":"view-001","occurred_at":"2026-06-01T12:20:06.100Z","requested_capture_backend":"screenrecord","failed_capture_backend":"screenrecord","fallback_capture_backend":"screencap","reason":"encoder unavailable"}
+{"type":"view_recording_started","session_id":"view-001","occurred_at":"2026-06-01T12:20:07Z","record_path":"artifacts/view-001/recording.mp4","source":"cli"}
+{"type":"view_recording_stopped","session_id":"view-001","occurred_at":"2026-06-01T12:20:08Z","reason":"user"}
+{"type":"view_clipboard_pasted","session_id":"view-001","occurred_at":"2026-06-01T12:20:09Z","length":12}
+{"type":"view_interaction_failed","session_id":"view-001","occurred_at":"2026-06-01T12:20:10Z","request_type":"tap","exception_type":"System.InvalidOperationException","message":"Target surface not ready"}
+{"type":"view_device_switch_requested","session_id":"view-001","occurred_at":"2026-06-01T12:20:11Z","from_device":"emulator-5554","to_device":"emulator-5556"}
+{"type":"view_screenshot_captured","session_id":"view-001","occurred_at":"2026-06-01T12:20:12Z","label":"manual","file":"artifacts/view-001/manual.png"}
+{"type":"view_artifacts_opened","session_id":"view-001","occurred_at":"2026-06-01T12:20:13Z","artifact_root":"artifacts/view-001"}
+{"type":"view_stream_paused","session_id":"view-001","occurred_at":"2026-06-01T12:20:14Z","device":"emulator-5554"}
+{"type":"view_stream_resumed","session_id":"view-001","occurred_at":"2026-06-01T12:20:15Z","device":"emulator-5554"}
+{"type":"view_package_installed","session_id":"view-001","occurred_at":"2026-06-01T12:20:16Z","package_path":"app-debug.apk"}
+{"type":"view_file_pushed","session_id":"view-001","occurred_at":"2026-06-01T12:20:17Z","local_path":"local.txt","remote_path":"/sdcard/local.txt"}
+{"type":"view_file_pulled","session_id":"view-001","occurred_at":"2026-06-01T12:20:18Z","local_path":"pulled.txt","remote_path":"/sdcard/pulled.txt"}
+{"type":"view_key_command_sent","session_id":"view-001","occurred_at":"2026-06-01T12:20:19Z","command":"back","code":"KEYCODE_BACK"}
+{"type":"view_device_shelf","session_id":"view-001","observed_at":"2026-06-01T12:20:20Z","active_device":"emulator-5554","devices":[{"serial":"emulator-5554","status":"device"}]}
+{"type":"view_input_blocked","session_id":"view-001","occurred_at":"2026-06-01T12:20:21Z","request_type":"tap","reason":"read_only"}
+{"type":"view_error","session_id":"view-001","occurred_at":"2026-06-01T12:20:22Z","error":{"type":"System.IO.IOException","category":"transport","message":"Stream closed"}}
+{"type":"view_ended","session_id":"view-001","ended_at":"2026-06-01T12:20:23Z","reason":"completed"}

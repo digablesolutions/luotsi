@@ -1,5 +1,9 @@
 # `luotsi-artifact-package.v1`
 
+Machine-readable JSON Schema (Draft 2020-12):
+- Manifest (`luotsi-artifact-package.json`, including `redaction` and `support_export`): [luotsi-artifact-package.v1.schema.json](luotsi-artifact-package.v1.schema.json)
+- Full schema inventory & versioning policy: [README.md](README.md)
+
 `luotsi-artifact-package.json` is the manifest embedded at the root of every `luotsi artifacts pack` zip. It is the durable handoff contract for replayable artifact packages. Use `luotsi artifacts verify <artifact.zip> [--sha256 <digest>]` to validate the manifest, archive entries, SHA-256, and redaction status without extracting the package. Use `luotsi artifacts verify <artifact.zip> --require-lab-safe [--sha256 <digest>]` or `luotsi artifacts unpack <artifact.zip> --require-lab-safe [--sha256 <digest>]` when support or CI must reject unredacted packages before unpacking.
 
 Use `luotsi artifacts info <artifact.zip>` to inspect and validate a package manifest, redaction metadata, SHA-256, and unpack/packet-check/replay commands before extracting files. Use `luotsi artifacts intake <artifact.zip> --require-lab-safe --write-json --write-readme --sha256 <digest>` to enforce lab-safe redaction, verify package bytes, restore the artifact root, persist the intake audit summary, and return info/packet-check/open/replay commands in one step. The lower-level `luotsi artifacts unpack <artifact.zip> --require-lab-safe --sha256 <digest>` command enforces the same gates before extraction; failures happen before files are written.

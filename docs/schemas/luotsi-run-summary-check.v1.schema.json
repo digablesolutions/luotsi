@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://digablesolutions.github.io/luotsi/schemas/luotsi-run-summary-check.v1.schema.json",
+  "title": "Luotsi Run Summary Check Result (v1)",
+  "description": "Snake-case `data` payload returned by `luotsi replay packet --check` and `--check --strict`.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "checked_at",
+    "artifact_root",
+    "packet_path",
+    "status",
+    "packet_status",
+    "session_count",
+    "failure_count",
+    "recommended_next_action_command",
+    "evidence_files",
+    "recommended_next_action",
+    "triage_checklist",
+    "commands",
+    "execution_evidence",
+    "execution_evidence_reason"
+  ],
+  "properties": {
+    "schema": {
+      "const": "luotsi-run-summary-check.v1"
+    },
+    "checked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "artifact_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packet_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "anyOf": [
+        {
+          "const": "valid"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "packet_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "failure_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "recommended_next_action_command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "failure_snapshot": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "luotsi-run-summary-envelope.v1.schema.json#/$defs/failure_snapshot"
+        }
+      ]
+    },
+    "evidence_files": {
+      "type": "array",
+      "items": {
+        "$ref": "luotsi-run-summary-envelope.v1.schema.json#/$defs/evidence_file"
+      }
+    },
+    "recommended_next_action": {
+      "$ref": "luotsi-run-summary-envelope.v1.schema.json#/$defs/recommended_next_action"
+    },
+    "triage_checklist": {
+      "type": "array",
+      "items": {
+        "$ref": "luotsi-run-summary-envelope.v1.schema.json#/$defs/checklist_item"
+      }
+    },
+    "primary_failure": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "luotsi-run-summary-envelope.v1.schema.json#/$defs/primary_failure"
+        }
+      ]
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "$ref": "luotsi-run-summary-envelope.v1.schema.json#/$defs/command_hint"
+      }
+    },
+    "run_summary_markdown_path": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "execution_evidence": {
+      "anyOf": [
+        {
+          "enum": [
+            "observed",
+            "inconclusive"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "execution_evidence_reason": {
+      "type": "string"
+    },
+    "evidence_gate": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/evidence_gate"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "evidence_gate": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "verdict",
+        "structure",
+        "execution",
+        "assertion",
+        "timeline",
+        "screen_state",
+        "timeline_integrity",
+        "screen_integrity",
+        "target",
+        "freshness",
+        "required_evidence",
+        "assertion_outcome",
+        "reason"
+      ],
+      "properties": {
+        "verdict": {
+          "anyOf": [
+            {
+              "enum": [
+                "passed",
+                "failed",
+                "inconclusive"
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "structure": {
+          "type": "string"
+        },
+        "execution": {
+          "type": "string"
+        },
+        "assertion": {
+          "type": "string"
+        },
+        "timeline": {
+          "type": "string"
+        },
+        "screen_state": {
+          "type": "string"
+        },
+        "timeline_integrity": {
+          "type": "string"
+        },
+        "screen_integrity": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "freshness": {
+          "type": "string"
+        },
+        "required_evidence": {
+          "type": "string"
+        },
+        "assertion_outcome": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schema": "luotsi-run-summary-check.v1",
+  "checked_at": "2026-06-01T12:06:00Z",
+  "artifact_root": "artifacts/20260601-120100-run",
+  "packet_path": "artifacts/20260601-120100-run/run-summary.json",
+  "status": "valid",
+  "packet_status": "passed_or_incomplete",
+  "session_count": 1,
+  "failure_count": 0,
+  "recommended_next_action_command": "luotsi replay capsule --artifacts artifacts/20260601-120100-run --write-json",
+  "evidence_files": [],
+  "recommended_next_action": {
+    "kind": "replay_capsule",
+    "title": "Write replay capsule",
+    "reason": "No failure signals found in replay metadata.",
+    "command": "luotsi replay capsule --artifacts artifacts/20260601-120100-run --write-json"
+  },
+  "triage_checklist": [
+    {
+      "step": 1,
+      "action": "Write a capsule for archival.",
+      "command": "luotsi replay capsule --artifacts artifacts/20260601-120100-run --write-json",
+      "rationale": "Summarize the passing session."
+    }
+  ],
+  "commands": [
+    {
+      "kind": "replay_capsule",
+      "description": "Write a replay capsule summary.",
+      "command": "luotsi replay capsule --artifacts artifacts/20260601-120100-run --write-json"
+    }
+  ],
+  "run_summary_markdown_path": "artifacts/20260601-120100-run/run-summary.md",
+  "execution_evidence": "observed",
+  "execution_evidence_reason": "Recorded scenario execution and assertion events were verified.",
+  "evidence_gate": {
+    "verdict": "passed",
+    "structure": "passed",
+    "execution": "passed",
+    "assertion": "passed",
+    "timeline": "passed",
+    "screen_state": "passed",
+    "timeline_integrity": "passed",
+    "screen_integrity": "passed",
+    "target": "passed",
+    "freshness": "passed",
+    "required_evidence": "passed",
+    "assertion_outcome": "passed",
+    "reason": "All strict evidence gate checks passed."
+  }
+}

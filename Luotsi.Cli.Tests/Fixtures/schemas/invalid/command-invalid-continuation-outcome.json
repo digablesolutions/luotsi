@@ -1,0 +1,30 @@
+{
+  "schema": "luotsi-command.v1",
+  "ok": false,
+  "command": "run",
+  "started_at": "2026-06-01T12:00:00Z",
+  "ended_at": "2026-06-01T12:00:01Z",
+  "duration_ms": 1000,
+  "artifacts": {
+    "artifact_root": "artifacts/invalid",
+    "poll_artifacts": "final"
+  },
+  "provenance": {
+    "tool": "luotsi",
+    "version": "0.2.0",
+    "os": "Linux 6.8.0",
+    "architecture": "x64",
+    "framework": ".NET 11.0.0"
+  },
+  "error": {
+    "type": "System.InvalidOperationException",
+    "message": "Simulated failure for continuation validation.",
+    "category": "scenario_error"
+  },
+  "continuation": {
+    "outcome": "retry_later",
+    "reason": "Invalid continuation outcome.",
+    "side_effects": [],
+    "prerequisites": []
+  }
+}

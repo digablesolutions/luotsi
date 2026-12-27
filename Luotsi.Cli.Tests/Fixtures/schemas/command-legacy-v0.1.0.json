@@ -1,0 +1,29 @@
+{
+  "schema": "luotsi-command.v1",
+  "ok": false,
+  "command": "run",
+  "started_at": "2025-11-01T10:00:00Z",
+  "ended_at": "2025-11-01T10:00:05Z",
+  "duration_ms": 5000,
+  "data": {
+    "scenario": "legacy-smoke",
+    "status": "failed",
+    "recommended_next_action_command": "luotsi replay packet --artifacts artifacts/legacy-run"
+  },
+  "artifacts": {
+    "artifact_root": "artifacts/legacy-run",
+    "poll_artifacts": "final"
+  },
+  "provenance": {
+    "tool": "luotsi",
+    "version": "0.1.0",
+    "os": "Linux 6.8.0",
+    "architecture": "x64",
+    "framework": ".NET 10.0.0"
+  },
+  "error": {
+    "type": "System.TimeoutException",
+    "message": "Timed out waiting for text 'Welcome'.",
+    "category": "selector_or_screen_state"
+  }
+}

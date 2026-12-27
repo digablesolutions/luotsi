@@ -1,0 +1,17 @@
+{
+  "command": "version",
+  "started_at": "2026-06-01T12:00:00Z",
+  "ended_at": "2026-06-01T12:00:00.015Z",
+  "duration_ms": 15,
+  "artifacts": {
+    "artifact_root": "artifacts/invalid",
+    "poll_artifacts": "final"
+  },
+  "provenance": {
+    "tool": "luotsi",
+    "version": "0.2.0",
+    "os": "Linux 6.8.0",
+    "architecture": "x64",
+    "framework": ".NET 11.0.0"
+  }
+}

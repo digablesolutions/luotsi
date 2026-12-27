@@ -1,0 +1,21 @@
+{
+  "schema": "luotsi-run-summary.v1",
+  "generated_at": "2026-06-01T12:05:00Z",
+  "status": "passed_or_incomplete",
+  "verdict": "No failure signals found.",
+  "session_count": 1,
+  "failure_count": 0,
+  "triage_checklist": [],
+  "evidence_files": [],
+  "recommended_next_action": {
+    "kind": "replay_packet_check",
+    "title": "Check packet",
+    "reason": "Verify packet.",
+    "command": "luotsi replay packet --artifacts artifacts/invalid --check"
+  },
+  "entry_points": {
+    "index_html_path": "artifacts/invalid/index.html",
+    "index_markdown_path": "artifacts/invalid/index.md"
+  },
+  "commands": []
+}

@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://digablesolutions.github.io/luotsi/schemas/luotsi-artifact-package.v1.schema.json",
+  "title": "Luotsi Artifact Package Manifest (v1)",
+  "description": "Manifest written as `luotsi-artifact-package.json` inside `luotsi artifacts pack` archives, including redaction and support-export metadata.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "run_id",
+    "created_at",
+    "source_file_count",
+    "category_counts",
+    "recommended_commands",
+    "files"
+  ],
+  "properties": {
+    "schema": {
+      "const": "luotsi-artifact-package.v1"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_file_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "category_counts": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "screenshots",
+        "videos",
+        "reports",
+        "logs",
+        "timelines",
+        "other"
+      ],
+      "properties": {
+        "screenshots": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "videos": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "logs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timelines": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "other": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "redaction": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/redaction"
+        }
+      ]
+    },
+    "support_export": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/support_export"
+        }
+      ]
+    },
+    "recommended_commands": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recommended_command"
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "recommended_command": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "kind",
+        "summary",
+        "command"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "redaction": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "mode",
+        "redacted_file_count",
+        "text_file_count"
+      ],
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "lab-safe",
+                "off"
+              ]
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "redacted_file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text_file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scope": {
+          "type": "string"
+        },
+        "coverage": {
+          "type": "string"
+        },
+        "unreviewed_media_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "other_uninspected_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "warning": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "support_summary": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "screenshots_omitted",
+        "recordings_omitted",
+        "logs_omitted",
+        "ui_hierarchies_omitted",
+        "credentials_omitted",
+        "other_omitted",
+        "sessions_redacted",
+        "failed_sessions"
+      ],
+      "properties": {
+        "screenshots_omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recordings_omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "logs_omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ui_hierarchies_omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "credentials_omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "other_omitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sessions_redacted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_sessions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "included_media": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "included_media_sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "support_export": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "sender_declaration",
+        "summary_sha256",
+        "integrity"
+      ],
+      "properties": {
+        "sender_declaration": {
+          "$ref": "#/$defs/support_summary"
+        },
+        "summary_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "integrity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "warning": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "schema": "luotsi-command.v1",
+  "ok": false,
+  "command": "run",
+  "started_at": "2026-06-01T12:02:00Z",
+  "ended_at": "2026-06-01T12:02:00.050Z",
+  "duration_ms": 50,
+  "data": {
+    "schema": "luotsi-action-policy-denial.v1",
+    "status": "denied",
+    "mode": "restricted",
+    "boundary": "scenario",
+    "action": "clearApp",
+    "effect_class": "high_impact",
+    "targets_device": true,
+    "reason_code": "insufficient_consent",
+    "reason": "High-impact action 'clearApp' requires --allow-high-impact in restricted mode.",
+    "target_package": "com.example.app",
+    "required_consent": [
+      "--allow-high-impact",
+      "--allow-actions clearApp"
+    ],
+    "prerequisites": [
+      "Pass --allow-high-impact to permit high-impact actions",
+      "Pass --allow-actions clearApp in restricted mode"
+    ],
+    "denied_at": "2026-06-01T12:02:00.045Z"
+  },
+  "artifacts": {
+    "artifact_root": "artifacts/20260601-120200-run",
+    "poll_artifacts": "final"
+  },
+  "provenance": {
+    "tool": "luotsi",
+    "version": "0.2.0",
+    "os": "Linux 6.8.0",
+    "architecture": "x64",
+    "framework": ".NET 11.0.0"
+  },
+  "error": {
+    "type": "Luotsi.Cli.Cli.Permissions.ActionPermissionDeniedException",
+    "message": "High-impact action 'clearApp' requires --allow-high-impact in restricted mode.",
+    "category": "policy_denied"
+  },
+  "continuation": {
+    "outcome": "needs_input",
+    "reason": "High-impact action 'clearApp' requires --allow-high-impact in restricted mode.",
+    "side_effects": [],
+    "prerequisites": [
+      "Pass --allow-high-impact to permit high-impact actions",
+      "Pass --allow-actions clearApp in restricted mode"
+    ]
+  }
+}

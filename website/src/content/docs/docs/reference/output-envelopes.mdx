@@ -123,6 +123,7 @@ Artifact and replay commands that keep the normal envelope put their command-spe
 The current public error categories include:
 
 - `usage_error`
+- `policy_denied`
 - `log_wait_timeout`
 - `oracle_timeout`
 - `configuration_error`
@@ -130,6 +131,22 @@ The current public error categories include:
 - `scenario_error`
 
 Treat these as current API-visible values derived from the active failure paths rather than as a permanently closed enum.
+
+## Versioned JSON Schemas
+
+Machine-readable JSON Schema (Draft 2020-12) definitions and the versioning/deprecation policy live in `docs/schemas/README.md` ([view on GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/README.md)):
+
+- Command envelope (`luotsi-command.v1`): `docs/schemas/luotsi-command.v1.schema.json` ([GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-command.v1.schema.json))
+- Typed continuation (`luotsi-continuation.v1`): `docs/schemas/luotsi-continuation.v1.schema.json` ([GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-continuation.v1.schema.json))
+- Inspect JSONL events (`luotsi-inspect-event.v1`): `docs/schemas/luotsi-inspect-event.v1.schema.json` ([GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-inspect-event.v1.schema.json))
+- View JSONL events (`luotsi-view-event.v1`): `docs/schemas/luotsi-view-event.v1.schema.json` ([GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-view-event.v1.schema.json))
+- Persisted run summary (`luotsi-run-summary.v1`, `camelCase`): `docs/schemas/luotsi-run-summary.v1.schema.json` ([GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-run-summary.v1.schema.json))
+- Replay packet envelope `data` (`luotsi-run-summary.v1`, `snake_case`): `docs/schemas/luotsi-run-summary-envelope.v1.schema.json` ([GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-run-summary-envelope.v1.schema.json))
+- Packet check `data` (`luotsi-run-summary-check.v1`): `docs/schemas/luotsi-run-summary-check.v1.schema.json` ([GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-run-summary-check.v1.schema.json))
+- Artifact package manifest (`luotsi-artifact-package.v1`): `docs/schemas/luotsi-artifact-package.v1.schema.json` ([GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-artifact-package.v1.schema.json))
+- Command discovery `data` (`luotsi-command-discovery.v1`): `docs/schemas/luotsi-command-discovery.v1.schema.json` ([GitHub](https://github.com/digablesolutions/luotsi/blob/main/docs/schemas/luotsi-command-discovery.v1.schema.json))
+
+Published `.v1` schemas permit additive optional fields (`additionalProperties: true`); breaking changes require a `.v2` schema revision.
 
 ## Why this split matters
 
